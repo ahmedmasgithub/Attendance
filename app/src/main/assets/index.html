@@ -1,0 +1,5632 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>نظام متابعة الحضور والغياب</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Cpath d='M18 33l10 10 18-20' fill='none' stroke='%23fff' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <style>
+:root {
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --surface-muted: #f8fafc;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text: #0f172a;
+  --text-muted: #64748b;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --primary-soft: #eff6ff;
+
+  --present-bg: #dcfce7;
+  --present-bg-hover: #bbf7d0;
+  --present-text: #15803d;
+
+  --absent-bg: #fee2e2;
+  --absent-bg-hover: #fecaca;
+  --absent-text: #b91c1c;
+
+  --excused-bg: #fef3c7;
+  --excused-bg-hover: #fde68a;
+  --excused-text: #b45309;
+
+  --weekend-bg: #f8fafc;
+  --today-ring: #3b82f6;
+  --radius: 10px;
+  --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 10px 25px rgba(15, 23, 42, 0.14);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Cairo", "Tajawal", "Segoe UI", Tahoma, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea {
+  font-family: inherit;
+  font-size: 0.92rem;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.print-only {
+  display: none;
+}
+
+.app-shell {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 20px 20px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Header */
+.app-header {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 20px;
+  box-shadow: var(--shadow);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.brand-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #16a34a, #2563eb);
+  color: #fff;
+  font-size: 1.4rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.subtitle {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* App Layout & Sidebar */
+.app-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.main-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sheets-sidebar {
+  width: 248px;
+  flex-shrink: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+}
+
+body.sidebar-collapsed .sheets-sidebar {
+  display: none;
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sidebar-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sidebar-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sidebar-close-btn {
+  display: none;
+}
+
+.sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 75;
+  background: rgba(15, 23, 42, 0.4);
+}
+
+.sheets-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  min-height: 0;
+  padding-inline-end: 2px;
+}
+
+.sheet-tab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+  width: 100%;
+}
+
+.sheet-tab:hover {
+  background: #f1f5f9;
+  color: var(--text);
+}
+
+.sheet-tab.active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+  box-shadow: inset -3px 0 0 var(--primary);
+}
+
+[dir="ltr"] .sheet-tab.active {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.sheet-tab-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sheet-tab-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheet-tab-count {
+  font-size: 0.72rem;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2);
+  color: inherit;
+  flex-shrink: 0;
+}
+
+.sheet-tab-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.sheet-tab-btn {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  line-height: 1;
+  opacity: 0.75;
+  touch-action: manipulation;
+}
+
+.sheet-tab-btn:hover {
+  opacity: 1;
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.sheet-tab-btn.danger:hover {
+  background: var(--absent-bg);
+  color: var(--absent-text);
+}
+
+/* Buttons & Inputs */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-weight: 600;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s;
+  white-space: nowrap;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-sm {
+  padding: 5px 10px;
+  font-size: 0.84rem;
+}
+
+.btn-icon {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--text);
+  font-size: 1.1rem;
+}
+
+.btn-icon:hover:not(:disabled) {
+  background: var(--surface-muted);
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: #fff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.btn-outline {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.btn-outline:hover:not(:disabled) {
+  background: var(--surface-muted);
+  border-color: #94a3b8;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+.text-danger {
+  color: var(--absent-text) !important;
+}
+
+input[type="text"],
+input[type="search"],
+input[type="number"],
+input[type="month"],
+input[type="date"],
+select,
+textarea {
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: var(--surface);
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.badge-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+/* KPI Stats */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stat-label {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.stat-value {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.stat-present {
+  border-inline-start: 4px solid var(--present-text);
+}
+.stat-present .stat-value {
+  color: var(--present-text);
+}
+
+.stat-absent {
+  border-inline-start: 4px solid var(--absent-text);
+}
+.stat-absent .stat-value {
+  color: var(--absent-text);
+}
+
+.stat-excused {
+  border-inline-start: 4px solid var(--excused-text);
+}
+.stat-excused .stat-value {
+  color: var(--excused-text);
+}
+
+.stat-rate {
+  border-inline-start: 4px solid var(--primary);
+}
+.stat-rate .stat-value {
+  color: var(--primary);
+}
+
+.stat-payment {
+  border-inline-start: 4px solid #0f766e;
+}
+.stat-payment .stat-value {
+  color: #0f766e;
+}
+
+input[type="number"] {
+  width: 110px;
+}
+
+/* Toolbar */
+.toolbar {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.toolbar-table-settings {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  gap: 14px;
+}
+
+.inline-setting-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.inline-setting-field input[type="text"] {
+  min-width: 240px;
+}
+
+.toolbar-search-row {
+  justify-content: space-between;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.inline-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inline-form input {
+  min-width: 220px;
+}
+
+.segmented-control {
+  display: inline-flex;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 3px;
+}
+
+.seg-btn {
+  border: none;
+  background: transparent;
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.seg-btn.active {
+  background: var(--surface);
+  color: var(--primary);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.date-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.date-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.checkbox-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  user-select: none;
+}
+
+.weekend-days-control {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 8px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.weekend-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-inline-end: 2px;
+}
+
+.weekend-day-btn {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-muted);
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.12s, color 0.12s, border-color 0.12s;
+}
+
+.weekend-day-btn:hover {
+  background: #f1f5f9;
+  color: var(--text);
+}
+
+.weekend-day-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.search-box input {
+  min-width: 210px;
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.85rem;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+}
+
+.legend-hint {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.badge-symbol {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  font-weight: 800;
+  font-size: 0.88rem;
+}
+
+/* Status Colors */
+.status-present {
+  background: var(--present-bg);
+  color: var(--present-text);
+}
+
+.status-absent {
+  background: var(--absent-bg);
+  color: var(--absent-text);
+}
+
+.status-excused {
+  background: var(--excused-bg);
+  color: var(--excused-text);
+}
+
+.status-empty {
+  background: var(--surface-muted);
+  color: #94a3b8;
+}
+
+/* Attendance Table */
+.table-wrapper {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.table-title-bar {
+  padding: 12px 16px;
+  background: var(--surface-muted);
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+}
+
+.table-title-bar h2 {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.table-scroll {
+  overflow-x: auto;
+  overflow-y: auto;
+  max-height: 70vh;
+}
+
+.attendance-table {
+  --table-font-size: 14px;
+  font-size: var(--table-font-size);
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: max-content;
+}
+
+.attendance-table th,
+.attendance-table td {
+  border-bottom: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
+  padding: 0.42em;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.attendance-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--surface-muted);
+  font-weight: 700;
+  font-size: 0.88em;
+  border-bottom: 2px solid var(--border-strong);
+}
+
+/* Sticky Index & Name Columns (Right edge in RTL) */
+.col-index {
+  position: sticky;
+  right: 0;
+  z-index: 4;
+  width: 44px;
+  min-width: 44px;
+  color: var(--text-muted);
+  font-weight: 600;
+  background: var(--surface);
+}
+
+.col-name {
+  position: sticky;
+  right: 44px;
+  z-index: 4;
+  min-width: 260px;
+  max-width: 380px;
+  text-align: start !important;
+  background: var(--surface);
+  box-shadow: -3px 0 6px rgba(15, 23, 42, 0.04);
+  padding: 6px 12px !important;
+}
+
+[dir="ltr"] .col-index {
+  right: auto;
+  left: 0;
+}
+
+[dir="ltr"] .col-name {
+  right: auto;
+  left: 44px;
+  box-shadow: 3px 0 6px rgba(15, 23, 42, 0.04);
+}
+
+thead .col-index,
+thead .col-name {
+  z-index: 6 !important;
+  background: var(--surface-muted) !important;
+}
+
+tfoot .col-index,
+tfoot .col-name {
+  z-index: 5 !important;
+  background: var(--surface-muted) !important;
+}
+
+.person-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.person-name {
+  font-weight: 600;
+  font-size: 0.85em;
+  line-height: 1.3;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.person-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+tr:hover .person-actions,
+tr:focus-within .person-actions {
+  opacity: 1;
+}
+
+.mini-btn {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 3px 5px;
+  border-radius: 5px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  line-height: 1;
+}
+
+.mini-btn:hover {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.mini-btn.danger:hover {
+  background: var(--absent-bg);
+  color: var(--absent-text);
+}
+
+/* Date Column Headers */
+.date-col-th {
+  min-width: 2.55em;
+  padding: 0.3em 0.16em !important;
+}
+
+.date-col-th.is-weekend {
+  background: #f1f5f9 !important;
+}
+
+.date-col-th.is-today {
+  background: var(--primary-soft) !important;
+  box-shadow: inset 0 -3px 0 var(--today-ring);
+}
+
+.date-header-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.btn,
+.seg-btn,
+.att-cell-btn,
+.col-quick-btn,
+.mini-btn {
+  touch-action: manipulation;
+}
+
+.date-day-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.date-day-name {
+  font-size: 0.66em;
+  line-height: 1.1;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.date-day-num {
+  font-size: 0.78em;
+  line-height: 1.15;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.date-col-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.col-quick-btn {
+  border: none;
+  background: rgba(148, 163, 184, 0.15);
+  color: var(--text-muted);
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  width: 20px;
+  height: 18px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.col-quick-btn.mark-present:hover {
+  background: var(--present-bg);
+  color: var(--present-text);
+}
+
+.col-quick-btn.mark-absent:hover {
+  background: var(--absent-bg);
+  color: var(--absent-text);
+}
+
+.col-quick-btn.remove-date {
+  width: 17px;
+  height: 17px;
+  font-size: 0.76rem;
+  line-height: 1;
+  color: #94a3b8;
+}
+
+.col-quick-btn.remove-date:hover {
+  background: var(--absent-bg);
+  color: var(--absent-text);
+}
+
+/* Attendance Cell Button */
+.att-td {
+  padding: 4px !important;
+}
+
+.att-td.is-weekend {
+  background: var(--weekend-bg);
+}
+
+.att-td.is-today {
+  background: rgba(239, 246, 255, 0.55);
+}
+
+.att-cell-btn {
+  width: 2.5em;
+  height: 2.25em;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 1em;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease;
+  user-select: none;
+}
+
+.att-cell-btn:hover {
+  transform: scale(1.06);
+  border-color: rgba(15, 23, 42, 0.15);
+}
+
+.att-cell-btn:active {
+  transform: scale(0.96);
+}
+
+.att-cell-btn.status-present:hover {
+  background: var(--present-bg-hover);
+}
+.att-cell-btn.status-absent:hover {
+  background: var(--absent-bg-hover);
+}
+.att-cell-btn.status-excused:hover {
+  background: var(--excused-bg-hover);
+}
+.att-cell-btn.status-empty:hover {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+.att-cell-btn.is-dimmed {
+  background: transparent !important;
+  color: #cbd5e1 !important;
+  opacity: 0.55;
+}
+
+/* Summary Columns */
+.col-stat {
+  min-width: 4em;
+  font-weight: 700;
+  font-size: 0.94em;
+  background: #fafbfc;
+}
+
+.col-rate {
+  min-width: 5.2em;
+  background: #fafbfc;
+}
+
+.col-payment {
+  min-width: 6.2em;
+  font-weight: 700;
+  color: #0f766e;
+  background: #f0fdfa;
+}
+
+.rate-pill {
+  display: inline-block;
+  padding: 0.15em 0.55em;
+  border-radius: 999px;
+  font-size: 0.86em;
+  font-weight: 700;
+}
+
+.rate-high {
+  background: var(--present-bg);
+  color: var(--present-text);
+}
+
+.rate-mid {
+  background: var(--excused-bg);
+  color: var(--excused-text);
+}
+
+.rate-low {
+  background: var(--absent-bg);
+  color: var(--absent-text);
+}
+
+.rate-none {
+  background: #e2e8f0;
+  color: var(--text-muted);
+}
+
+/* Footer row */
+.attendance-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--surface-muted);
+  border-top: 2px solid var(--border-strong);
+  font-size: 0.84em;
+  font-weight: 700;
+  padding: 0.42em 0.3em;
+}
+
+.foot-counts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+}
+
+.foot-p {
+  color: var(--present-text);
+}
+.foot-a {
+  color: var(--absent-text);
+}
+
+/* Empty State */
+.empty-state {
+  padding: 48px 20px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+/* Context Menu */
+.context-menu {
+  position: fixed;
+  z-index: 100;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+  padding: 6px;
+  min-width: 170px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.context-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 7px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  text-align: start;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.context-menu button:hover {
+  background: var(--surface-muted);
+}
+
+.context-menu button span {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  display: inline-grid;
+  place-items: center;
+  font-weight: 800;
+}
+
+/* Modals */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(15, 23, 42, 0.45);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.modal-card {
+  background: var(--surface);
+  border-radius: 14px;
+  width: 100%;
+  max-width: 500px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.modal-card-lg {
+  max-width: 640px;
+}
+
+.modal-header {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: 1.08rem;
+}
+
+.modal-body {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+}
+
+.print-options-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.print-options-section h3 {
+  font-size: 0.94rem;
+  color: var(--text);
+  margin: 0;
+}
+
+.section-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mini-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.print-checks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+}
+
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.88rem;
+  font-weight: 600;
+  user-select: none;
+}
+
+.print-dates-checklist {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 6px;
+  max-height: 170px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-muted);
+}
+
+.print-date-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.modal-body textarea,
+.modal-body input[type="text"] {
+  width: 100%;
+}
+
+.modal-body h3 {
+  margin: 0 0 4px;
+  font-size: 0.96rem;
+}
+
+.modal-desc {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-field label {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 4px 0;
+}
+
+.backup-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.import-preview-box {
+  background: var(--primary-soft);
+  border: 1px solid #bfdbfe;
+  color: #1e3a8a;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.import-preview-box.is-error {
+  background: var(--absent-bg);
+  border-color: #fecaca;
+  color: var(--absent-text);
+}
+
+.radio-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+
+.modal-footer {
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  background: var(--surface-muted);
+}
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 20px;
+  left: 20px;
+  z-index: 120;
+  background: #0f172a;
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+/* Responsive & Mobile */
+@media (hover: none) {
+  .person-actions {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 900px) {
+  body.sidebar-collapsed .sheets-sidebar {
+    display: flex;
+  }
+
+  .sheets-sidebar {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 80;
+    width: 270px;
+    max-width: 85vw;
+    max-height: none;
+    border-radius: 0;
+    border-top: none;
+    border-bottom: none;
+    border-right: none;
+    transform: translateX(100%);
+    transition: transform 0.2s ease;
+  }
+
+  body.sidebar-open .sheets-sidebar {
+    transform: translateX(0);
+  }
+
+  [dir="ltr"] .sheets-sidebar {
+    right: auto;
+    left: 0;
+    transform: translateX(-100%);
+  }
+
+  [dir="ltr"] body.sidebar-open .sheets-sidebar,
+  body.sidebar-open [dir="ltr"] .sheets-sidebar {
+    transform: translateX(0);
+  }
+
+  .sidebar-close-btn {
+    display: inline-grid;
+  }
+}
+
+@media (max-width: 720px) {
+  .app-shell {
+    padding: 10px 10px 28px;
+    gap: 12px;
+  }
+
+  .app-header {
+    padding: 12px 14px;
+  }
+
+  .app-header h1 {
+    font-size: 1.08rem;
+  }
+
+  .header-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .header-actions .btn {
+    width: 100%;
+    padding: 9px 10px;
+    font-size: 0.85rem;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .stat-card {
+    padding: 10px 12px;
+  }
+
+  .stat-value {
+    font-size: 1.25rem;
+  }
+
+  .toolbar {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .toolbar-group {
+    width: 100%;
+  }
+
+  .inline-form {
+    width: 100%;
+  }
+
+  .inline-form input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .segmented-control {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .seg-btn {
+    flex: 1 1 auto;
+    padding: 7px 8px;
+    font-size: 0.82rem;
+    text-align: center;
+  }
+
+  .date-controls {
+    width: 100%;
+  }
+
+  .date-field {
+    flex: 1 1 140px;
+    justify-content: space-between;
+  }
+
+  .date-field input[type="date"] {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .inline-setting-field,
+  .search-box {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .inline-setting-field input[type="text"],
+  .inline-setting-field select,
+  .search-box input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .legend-hint {
+    display: none;
+  }
+
+  .table-scroll {
+    max-height: 62vh;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .col-index {
+    width: 32px;
+    min-width: 32px;
+    font-size: 0.8em;
+    padding: 4px !important;
+  }
+
+  .col-name {
+    right: 32px;
+    min-width: 170px;
+    max-width: 230px;
+    padding: 5px 8px !important;
+  }
+
+  [dir="ltr"] .col-name {
+    right: auto;
+    left: 32px;
+  }
+
+  .person-name {
+    font-size: 0.82em;
+  }
+
+  .person-actions {
+    opacity: 1;
+  }
+
+  .att-cell-btn {
+    min-width: 34px;
+    min-height: 34px;
+  }
+
+  .toast {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    text-align: center;
+  }
+}
+
+@media (max-width: 420px) {
+  .brand-icon {
+    width: 36px;
+    height: 36px;
+    font-size: 1.15rem;
+  }
+
+  .col-name {
+    min-width: 155px;
+    max-width: 205px;
+  }
+}
+
+/* Print Styles */
+@media print {
+  @page {
+    size: landscape;
+    margin: 6mm;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-header {
+    margin-bottom: 8px;
+    border-bottom: 2px solid #0f172a;
+    padding-bottom: 4px;
+  }
+
+  .print-header h1 {
+    margin: 0;
+    font-size: 1.15rem;
+  }
+
+  .print-header p {
+    margin: 2px 0 0;
+    font-size: 0.78rem;
+    color: #475569;
+  }
+
+  .app-shell {
+    padding: 0;
+    max-width: none;
+    gap: 8px;
+  }
+
+  .stats-grid {
+    margin-bottom: 6px;
+    gap: 6px;
+  }
+
+  .stat-card {
+    box-shadow: none;
+    padding: 6px 8px;
+  }
+
+  .stat-value {
+    font-size: 1.1rem;
+  }
+
+  .table-wrapper {
+    border: none;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  .table-scroll {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .attendance-table {
+    width: 100% !important;
+    min-width: 0 !important;
+    font-size: var(--table-font-size, 11px);
+  }
+
+  .attendance-table th,
+  .attendance-table td {
+    padding: 2px 1px !important;
+  }
+
+  .col-index {
+    width: auto !important;
+    min-width: 1.6em !important;
+    font-size: 0.85em;
+  }
+
+  .col-name {
+    min-width: 155px !important;
+    max-width: 230px !important;
+    padding: 2px 6px !important;
+    font-size: 0.78em;
+  }
+
+  .date-col-th {
+    min-width: 0 !important;
+    padding: 2px 1px !important;
+  }
+
+  .date-day-name {
+    font-size: 0.56em !important;
+  }
+
+  .date-day-num {
+    font-size: 0.66em !important;
+  }
+
+  .col-stat,
+  .col-rate,
+  .col-payment {
+    min-width: 2.3em !important;
+    font-size: 0.8em;
+  }
+
+  .attendance-table tfoot td {
+    font-size: 0.64em;
+    padding: 2px 1px !important;
+  }
+
+  .table-title-bar {
+    background: #fff;
+    border-bottom: 1px solid #cbd5e1;
+    padding: 5px 8px;
+  }
+
+  .table-title-bar h2 {
+    font-size: 1rem;
+  }
+
+  .col-name,
+  .col-index,
+  .attendance-table thead th,
+  .attendance-table tfoot td {
+    position: static !important;
+    box-shadow: none !important;
+  }
+
+  .col-quick-btn,
+  .person-actions {
+    display: none !important;
+  }
+
+  .att-cell-btn {
+    width: 1.55em;
+    height: 1.5em;
+    font-size: 0.9em;
+    border-radius: 3px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .status-present,
+  .status-absent,
+  .status-excused {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Print visibility toggles */
+  body.print-hide-header .print-header {
+    display: none !important;
+  }
+  body.print-hide-table-title .table-title-bar {
+    display: none !important;
+  }
+  body.print-hide-stats .stats-grid {
+    display: none !important;
+  }
+  body.print-hide-footer .attendance-table tfoot {
+    display: none !important;
+  }
+  body.print-hide-index .col-index {
+    display: none !important;
+  }
+  body.print-hide-dates .col-date {
+    display: none !important;
+  }
+  body.print-hide-present .col-present {
+    display: none !important;
+  }
+  body.print-hide-absent .col-absent {
+    display: none !important;
+  }
+  body.print-hide-excused .col-excused {
+    display: none !important;
+  }
+  body.print-hide-rate .col-rate {
+    display: none !important;
+  }
+  body.print-hide-payment .col-payment {
+    display: none !important;
+  }
+  .print-hide-date {
+    display: none !important;
+  }
+}
+
+  </style>
+</head>
+<body>
+  <div id="sidebarBackdrop" class="sidebar-backdrop hidden no-print"></div>
+  <div class="app-shell">
+    <div class="app-layout">
+      <!-- Independent Sheets Sidebar -->
+      <aside class="sheets-sidebar no-print" id="sheetsSidebar" aria-label="الشريط الجانبي للجداول">
+        <div class="sidebar-header">
+          <h2 class="sidebar-title"><span data-i18n="sheetsTitle">الجداول</span> <span class="badge-count" id="sheetsCountBadge">1</span></h2>
+          <div class="sidebar-header-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="addSheetBtn" data-i18n="newSheetBtn" data-i18n-title="newSheetTitle" title="إنشاء جدول جديد مستقل">+ جديد</button>
+            <button type="button" class="btn btn-icon sidebar-close-btn" id="closeSidebarBtn" data-i18n-title="closeMenuTitle" title="إغلاق القائمة">✕</button>
+          </div>
+        </div>
+        <div class="sheets-tabs" id="sheetsTabs"></div>
+      </aside>
+
+      <!-- Main Workspace -->
+      <div class="main-content">
+        <!-- Top Header -->
+        <header class="app-header no-print">
+          <div class="brand">
+            <button type="button" class="btn btn-outline btn-sm" id="toggleSidebarBtn" data-i18n-title="toggleSidebarTitle" title="إظهار / إخفاء الشريط الجانبي للجداول">
+              ☰ <span data-i18n="sheetsTitle">الجداول</span> (<span id="toggleSidebarCount">1</span>)
+            </button>
+            <div class="brand-icon" aria-hidden="true">✓</div>
+            <div>
+              <h1 id="sheetTitleHeading">نظام متابعة الحضور والغياب</h1>
+              <p class="subtitle" id="periodSubtitle">سجل يومي تفاعلي بعلامات الحضور والغياب</p>
+            </div>
+          </div>
+
+          <div class="header-actions">
+            <button type="button" class="btn btn-outline btn-sm" id="langToggleBtn" title="Switch Language / تغيير اللغة">🌐 EN</button>
+            <button type="button" class="btn btn-ghost" id="undoBtn" data-i18n-title="undoTitle" title="تراجع عن آخر تعديل" disabled>
+              <span>↶</span> <span data-i18n="undoBtn">تراجع</span>
+            </button>
+            <button type="button" class="btn btn-outline" id="importExcelBtn" data-i18n-title="importExcelTitle" title="استيراد أسماء أو سجلات من ملف Excel أو CSV">
+              <span>⇧</span> <span data-i18n="importExcelBtn">استيراد Excel</span>
+            </button>
+            <button type="button" class="btn btn-outline" id="exportExcelBtn" data-i18n-title="exportExcelTitle" title="تصدير إلى ملف Excel مع عنوان الجدول والتنسيق">
+              <span>⇩</span> <span data-i18n="exportExcelBtn">تصدير Excel</span>
+            </button>
+            <button type="button" class="btn btn-outline" id="exportCsvBtn" data-i18n-title="exportCsvTitle" title="تصدير إلى ملف CSV">
+              <span>⇩</span> <span data-i18n="exportCsvBtn">تصدير CSV</span>
+            </button>
+            <button type="button" class="btn btn-outline" id="backupBtn" data-i18n-title="backupTitle" title="نسخ احتياطي أو استعادة البيانات">
+              <span>⇅</span> <span data-i18n="backupBtn">نسخ / استعادة</span>
+            </button>
+            <button type="button" class="btn btn-outline" id="printOptionsBtn" data-i18n-title="printOptionsTitle" title="تحديد الأعمدة والحقول الظاهرة عند الطباعة">
+              <span>⚙</span> <span data-i18n="printOptionsBtn">خيارات الطباعة</span> <span id="printHiddenBadge" class="badge-count hidden">0</span>
+            </button>
+            <button type="button" class="btn btn-primary" id="printBtn" data-i18n-title="printTitle" title="طباعة كشف الحضور">
+              <span>🖨</span> <span data-i18n="printBtn">طباعة</span>
+            </button>
+          </div>
+        </header>
+
+    <!-- Print-only header -->
+    <div class="print-header print-only">
+      <h1 id="printTitle">كشف الحضور والغياب</h1>
+      <p id="printMeta"></p>
+    </div>
+
+    <!-- Summary KPI Cards -->
+    <section class="stats-grid" aria-label="ملخص الإحصائيات">
+      <div class="stat-card">
+        <span class="stat-label" data-i18n="statTotalPeople">إجمالي الأسماء</span>
+        <strong class="stat-value" id="statTotalPeople">0</strong>
+      </div>
+      <div class="stat-card stat-present">
+        <span class="stat-label" data-i18n="statTotalPresent">إجمالي علامات الحضور (✓)</span>
+        <strong class="stat-value" id="statTotalPresent">0</strong>
+      </div>
+      <div class="stat-card stat-absent">
+        <span class="stat-label" data-i18n="statTotalAbsent">إجمالي علامات الغياب (✗)</span>
+        <strong class="stat-value" id="statTotalAbsent">0</strong>
+      </div>
+      <div class="stat-card stat-excused">
+        <span class="stat-label" data-i18n="statTotalExcused">بعذر / مستأذن (!)</span>
+        <strong class="stat-value" id="statTotalExcused">0</strong>
+      </div>
+      <div class="stat-card stat-rate">
+        <span class="stat-label" data-i18n="statAttendanceRate">نسبة الحضور العامة</span>
+        <strong class="stat-value" id="statAttendanceRate">0%</strong>
+      </div>
+      <div class="stat-card stat-payment hidden" id="statPaymentCard">
+        <span class="stat-label" data-i18n="statTotalPayments">إجمالي الدفعات</span>
+        <strong class="stat-value" id="statTotalPayments">0</strong>
+      </div>
+    </section>
+
+    <!-- Controls Toolbar -->
+    <section class="toolbar no-print" aria-label="أدوات التحكم">
+      <div class="toolbar-group">
+        <!-- Quick Add Person -->
+        <form id="addPersonForm" class="inline-form">
+          <input
+            type="text"
+            id="personNameInput"
+            data-i18n-placeholder="personNamePlaceholder"
+            placeholder="أضف اسماً جديداً..."
+            autocomplete="off"
+            required
+          />
+          <button type="submit" class="btn btn-primary" data-i18n="addPersonBtn">+ إضافة</button>
+        </form>
+        <button type="button" class="btn btn-outline" id="bulkAddBtn" data-i18n="bulkAddBtn">
+          إضافة عدة أسماء
+        </button>
+      </div>
+
+      <div class="toolbar-group">
+        <!-- Mode Toggle -->
+        <div class="segmented-control" role="group" aria-label="وضع التواريخ">
+          <button type="button" class="seg-btn active" data-mode="month" id="modeMonthBtn" data-i18n="modeMonth">عرض شهري</button>
+          <button type="button" class="seg-btn" data-mode="single" id="modeSingleBtn" data-i18n="modeSingle">تاريخ معين</button>
+          <button type="button" class="seg-btn" data-mode="range" id="modeRangeBtn" data-i18n="modeRange">من تاريخ - إلى تاريخ</button>
+          <button type="button" class="seg-btn" data-mode="custom" id="modeCustomBtn" data-i18n="modeCustom">تواريخ مخصصة</button>
+        </div>
+
+        <!-- Month Picker Controls -->
+        <div id="monthControls" class="date-controls">
+          <button type="button" class="btn btn-icon" id="prevMonthBtn" data-i18n-title="prevMonthTitle" title="الشهر السابق">‹</button>
+          <input type="month" id="monthPicker" aria-label="اختر الشهر" />
+          <button type="button" class="btn btn-icon" id="nextMonthBtn" data-i18n-title="nextMonthTitle" title="الشهر التالي">›</button>
+        </div>
+
+        <!-- Single Specific Date Controls -->
+        <div id="singleControls" class="date-controls hidden">
+          <button type="button" class="btn btn-icon" id="prevSingleDayBtn" data-i18n-title="prevDayTitle" title="اليوم السابق">‹</button>
+          <input type="date" id="singleDateInput" aria-label="اختر تاريخاً معيناً" />
+          <button type="button" class="btn btn-icon" id="nextSingleDayBtn" data-i18n-title="nextDayTitle" title="اليوم التالي">›</button>
+          <button type="button" class="btn btn-outline btn-sm" id="todaySingleDayBtn" data-i18n="todayBtn">اليوم</button>
+        </div>
+
+        <!-- Start/End Date Range Controls -->
+        <div id="rangeControls" class="date-controls hidden">
+          <label class="date-field">
+            <span data-i18n="rangeStartLabel">تاريخ البداية:</span>
+            <input type="date" id="rangeStartInput" aria-label="تاريخ البداية" />
+          </label>
+          <label class="date-field">
+            <span data-i18n="rangeEndLabel">تاريخ النهاية:</span>
+            <input type="date" id="rangeEndInput" aria-label="تاريخ النهاية" />
+          </label>
+        </div>
+
+        <!-- Shared Weekend Toggle (for Month & Range modes) -->
+        <label class="checkbox-pill" id="weekendFilterLabel" data-i18n-title="hideWeekendsTitle" title="إخفاء أيام العطلة المحددة من الجدول">
+          <input type="checkbox" id="hideWeekendsToggle" />
+          <span data-i18n="hideWeekendsLabel">إخفاء العطلة</span>
+        </label>
+
+        <div class="weekend-days-control" id="weekendDaysControl" role="group" aria-label="تحديد أيام العطلة">
+          <span class="weekend-label" data-i18n="weekendDaysLabel">أيام العطلة:</span>
+          <button type="button" class="weekend-day-btn" data-dow="0" title="الأحد">أح</button>
+          <button type="button" class="weekend-day-btn" data-dow="1" title="الإثنين">إث</button>
+          <button type="button" class="weekend-day-btn" data-dow="2" title="الثلاثاء">ثل</button>
+          <button type="button" class="weekend-day-btn" data-dow="3" title="الأربعاء">أر</button>
+          <button type="button" class="weekend-day-btn" data-dow="4" title="الخميس">خم</button>
+          <button type="button" class="weekend-day-btn" data-dow="5" title="الجمعة">جم</button>
+          <button type="button" class="weekend-day-btn" data-dow="6" title="السبت">سب</button>
+        </div>
+
+        <button type="button" class="btn btn-ghost btn-sm hidden" id="restoreExcludedDatesBtn" data-i18n-title="restoreDatesTitle" title="استعادة التواريخ المحذوفة في هذه الفترة">
+          ↺ <span data-i18n="restoreDatesBtn">استعادة التواريخ</span> (<span id="excludedDatesCount">0</span>)
+        </button>
+
+        <!-- Custom Dates Controls -->
+        <div id="customControls" class="date-controls hidden">
+          <input type="date" id="customDateInput" aria-label="أضف تاريخاً" />
+          <button type="button" class="btn btn-outline" id="addCustomDateBtn" data-i18n="addCustomDateBtn">+ إضافة تاريخ</button>
+          <button type="button" class="btn btn-ghost" id="addWeekDatesBtn" data-i18n="addWeekBtn" data-i18n-title="addWeekTitle" title="إضافة 7 أيام قادمة من اليوم">+ أسبوع من اليوم</button>
+        </div>
+      </div>
+
+      <div class="toolbar-group toolbar-table-settings">
+        <label class="inline-setting-field">
+          <span data-i18n="tableTitleLabel">عنوان الجدول:</span>
+          <input
+            type="text"
+            id="tableTitleInput"
+            data-i18n-placeholder="tableTitlePlaceholder"
+            placeholder="أضف عنواناً للجدول (اختياري)..."
+            autocomplete="off"
+          />
+        </label>
+
+        <label class="inline-setting-field">
+          <span data-i18n="fontSizeLabel">حجم خط الجدول:</span>
+          <select id="tableFontSizeSelect" aria-label="حجم خط الجدول">
+            <option value="10" data-i18n="font10">10px (صغير جداً)</option>
+            <option value="11" data-i18n="font11">11px (مضغوط)</option>
+            <option value="12" data-i18n="font12">12px (صغير)</option>
+            <option value="13">13px</option>
+            <option value="14" data-i18n="font14" selected>14px (افتراضي)</option>
+            <option value="15">15px</option>
+            <option value="16" data-i18n="font16">16px (كبير)</option>
+            <option value="18" data-i18n="font18">18px (كبير جداً)</option>
+            <option value="20" data-i18n="font20">20px (ضخم)</option>
+            <option value="22">22px</option>
+          </select>
+        </label>
+
+        <label class="checkbox-pill" data-i18n-title="enablePaymentsTitle" title="تفعيل حقل اختياري لحساب إجمالي الدفعات حسب عدد أيام الحضور">
+          <input type="checkbox" id="enablePaymentsToggle" />
+          <span data-i18n="enablePaymentsLabel">حساب الدفعات (اختياري)</span>
+        </label>
+
+        <label class="inline-setting-field hidden" id="dailyPaymentField">
+          <span data-i18n="dailyPaymentLabel">دفعة اليوم الواحد:</span>
+          <input
+            type="number"
+            id="dailyPaymentInput"
+            min="0"
+            step="any"
+            placeholder="0"
+            aria-label="دفعة اليوم الواحد"
+          />
+        </label>
+      </div>
+
+      <div class="toolbar-group toolbar-search-row">
+        <div class="search-box">
+          <input type="search" id="searchInput" data-i18n-placeholder="searchPlaceholder" placeholder="ابحث عن اسم..." aria-label="ابحث عن اسم" />
+        </div>
+
+        <div class="segmented-control" id="statusFilterGroup" role="group" aria-label="تصفية حسب الحالة">
+          <button type="button" class="seg-btn active" data-filter="all" data-i18n="filterAll">الكل</button>
+          <button type="button" class="seg-btn" data-filter="present" data-i18n="filterPresent">الحضور فقط (✓)</button>
+          <button type="button" class="seg-btn" data-filter="absent" data-i18n="filterAbsent">الغياب فقط (✗)</button>
+          <button type="button" class="seg-btn" data-filter="excused" data-i18n="filterExcused">الاعتذار فقط (!)</button>
+        </div>
+
+        <label class="inline-setting-field" data-i18n-title="tapModeTitle" title="اختر ما يحدث عند لمس أو الضغط على الخانة (مفيد جداً للموبايل)">
+          <span data-i18n="tapModeLabel">عند النقر على الخانة:</span>
+          <select id="tapModeSelect" aria-label="وضع النقر على الخانة">
+            <option value="cycle" data-i18n="tapCycle">تبديل تلقائي (✓ / ✗ / !)</option>
+            <option value="present" data-i18n="tapPresent">تعيين حاضر (✓)</option>
+            <option value="absent" data-i18n="tapAbsent">تعيين غائب (✗)</option>
+            <option value="excused" data-i18n="tapExcused">تعيين بعذر (!)</option>
+            <option value="empty" data-i18n="tapEmpty">مسح الحالة (—)</option>
+          </select>
+        </label>
+
+        <div class="legend" aria-label="دليل الرموز">
+          <span class="legend-item"><span class="badge-symbol status-present">✓</span> <span data-i18n="legendPresent">حاضر</span></span>
+          <span class="legend-item"><span class="badge-symbol status-absent">✗</span> <span data-i18n="legendAbsent">غائب</span></span>
+          <span class="legend-item"><span class="badge-symbol status-excused">!</span> <span data-i18n="legendExcused">بعذر</span></span>
+          <span class="legend-item"><span class="badge-symbol status-empty">—</span> <span data-i18n="legendEmpty">غير مسجل</span></span>
+          <span class="legend-hint" data-i18n="legendHint">اضغط على الخانة للتبديل، أو كليك يمين لاختيار الحالة</span>
+        </div>
+
+        <button type="button" class="btn btn-ghost btn-sm text-danger" id="clearDemoBtn" data-i18n="clearAllBtn" data-i18n-title="clearAllTitle" title="مسح جميع الأسماء والسجلات">
+          مسح الكل
+        </button>
+      </div>
+    </section>
+
+    <!-- Main Attendance Table -->
+    <main class="table-wrapper">
+      <div id="tableTitleBar" class="table-title-bar hidden">
+        <h2 id="tableTitleDisplay"></h2>
+      </div>
+      <div class="table-scroll" id="tableScrollContainer">
+        <table class="attendance-table" id="attendanceTable">
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+          <tfoot id="tableFoot"></tfoot>
+        </table>
+      </div>
+      <div id="emptyState" class="empty-state hidden">
+        <p id="emptyStateMessage">لا توجد بيانات لعرضها حالياً.</p>
+      </div>
+    </main>
+      </div><!-- /.main-content -->
+    </div><!-- /.app-layout -->
+  </div><!-- /.app-shell -->
+
+  <!-- Context Menu for quick status selection -->
+  <div id="cellContextMenu" class="context-menu hidden" role="menu">
+    <button type="button" data-status="present"><span class="status-present">✓</span> <span data-i18n="ctxPresent">حاضر</span></button>
+    <button type="button" data-status="absent"><span class="status-absent">✗</span> <span data-i18n="ctxAbsent">غائب</span></button>
+    <button type="button" data-status="excused"><span class="status-excused">!</span> <span data-i18n="ctxExcused">بعذر / مستأذن</span></button>
+    <button type="button" data-status="empty"><span class="status-empty">—</span> <span data-i18n="ctxClear">مسح الحالة</span></button>
+  </div>
+
+  <!-- Bulk Add Names Modal -->
+  <div id="bulkAddModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bulkModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="bulkModalTitle" data-i18n="bulkModalTitle">إضافة عدة أسماء دفعة واحدة</h2>
+        <button type="button" class="btn btn-icon close-modal" data-close="bulkAddModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc" data-i18n="bulkModalDesc">اكتب كل اسم في سطر مستقل (أو مفصولاً بفاصلة):</p>
+        <textarea id="bulkNamesTextarea" rows="7" data-i18n-placeholder="bulkNamesPlaceholder" placeholder="أحمد محمد&#10;سارة علي&#10;خالد عبدالله"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost close-modal" data-close="bulkAddModal" data-i18n="cancelBtn">إلغاء</button>
+        <button type="button" class="btn btn-primary" id="confirmBulkAddBtn" data-i18n="confirmBulkAddBtn">إضافة الأسماء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Backup / Restore Modal -->
+  <div id="backupModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="backupModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="backupModalTitle" data-i18n="backupModalTitle">النسخ الاحتياطي وإعدادات الكشف</h2>
+        <button type="button" class="btn btn-icon close-modal" data-close="backupModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-field">
+          <label for="sheetTitleInput" data-i18n="sheetTitleInputLabel">عنوان الكشف (يظهر في الأعلى وعند الطباعة):</label>
+          <input type="text" id="sheetTitleInput" data-i18n-placeholder="sheetTitleInputPlaceholder" placeholder="مثال: سجل حضور دورة البرمجة" />
+        </div>
+        <hr class="divider" />
+        <div class="backup-actions">
+          <div>
+            <h3 data-i18n="exportJsonHeading">تصدير نسخة احتياطية (JSON)</h3>
+            <p class="modal-desc" data-i18n="exportJsonDesc">احفظ جميع الأسماء والتواريخ وسجلات الحضور في ملف على جهازك.</p>
+            <button type="button" class="btn btn-outline" id="exportJsonBtn" data-i18n="exportJsonBtn">تنزيل ملف النسخة الاحتياطية</button>
+          </div>
+          <div>
+            <h3 data-i18n="importJsonHeading">استعادة من ملف (JSON)</h3>
+            <p class="modal-desc" data-i18n="importJsonDesc">اختر ملف نسخة احتياطية سابق لاسترجاع البيانات.</p>
+            <input type="file" id="importJsonInput" accept=".json,application/json" />
+          </div>
+        </div>
+        <hr class="divider" />
+        <div class="backup-reset">
+          <button type="button" class="btn btn-outline" id="loadSampleBtn" data-i18n="loadSampleBtn">إعادة تحميل بيانات تجريبية</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" id="saveSettingsBtn" data-i18n="saveCloseBtn">حفظ وإغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Print Options Modal -->
+  <div id="printOptionsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="printModalTitle">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-header">
+        <h2 id="printModalTitle" data-i18n="printModalTitle">خيارات الأعمدة والحقول عند الطباعة</h2>
+        <button type="button" class="btn btn-icon close-modal" data-close="printOptionsModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc" data-i18n="printModalDesc">اختر العناصر والأعمدة التي تريد إظهارها أو إخفاءها عند الطباعة (تُحفظ تلقائياً ولا تؤثر على العرض أثناء الإدخال):</p>
+
+        <div class="print-options-section">
+          <h3 data-i18n="printGeneralSection">الحقول العامة</h3>
+          <div class="print-checks-grid">
+            <label class="check-item"><input type="checkbox" id="optPrintHeader" /> <span data-i18n="optPrintHeader">ترويسة الطباعة (العنوان والفترة)</span></label>
+            <label class="check-item"><input type="checkbox" id="optPrintTableTitle" /> <span data-i18n="optPrintTableTitle">عنوان الجدول</span></label>
+            <label class="check-item"><input type="checkbox" id="optPrintStats" /> <span data-i18n="optPrintStats">بطاقات الإحصائيات العلوية</span></label>
+            <label class="check-item"><input type="checkbox" id="optPrintFooter" /> <span data-i18n="optPrintFooter">صف الإجمالي السفلي</span></label>
+          </div>
+        </div>
+
+        <div class="print-options-section">
+          <h3 data-i18n="printColsSection">أعمدة الجدول</h3>
+          <div class="print-checks-grid">
+            <label class="check-item"><input type="checkbox" id="optPrintIndex" /> <span data-i18n="optPrintIndex">عمود الترقيم (#)</span></label>
+            <label class="check-item"><input type="checkbox" id="optPrintDates" /> <span data-i18n="optPrintDates">أعمدة التواريخ</span></label>
+            <label class="check-item"><input type="checkbox" id="optPrintPresentCol" /> <span data-i18n="optPrintPresentCol">عمود حاضر (✓)</span></label>
+            <label class="check-item"><input type="checkbox" id="optPrintAbsentCol" /> <span data-i18n="optPrintAbsentCol">عمود غائب (✗)</span></label>
+            <label class="check-item"><input type="checkbox" id="optPrintExcusedCol" /> <span data-i18n="optPrintExcusedCol">عمود بعذر (!)</span></label>
+            <label class="check-item"><input type="checkbox" id="optPrintRateCol" /> <span data-i18n="optPrintRateCol">عمود نسبة الحضور (%)</span></label>
+            <label class="check-item"><input type="checkbox" id="optPrintPaymentCol" /> <span data-i18n="optPrintPaymentCol">عمود إجمالي الدفعات</span></label>
+          </div>
+        </div>
+
+        <div class="print-options-section" id="printDatesFilterSection">
+          <div class="section-head-row">
+            <h3 data-i18n="printDatesSection">تواريخ محددة للطباعة</h3>
+            <div class="mini-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="printSelectAllDatesBtn" data-i18n="printShowAllBtn">إظهار الكل</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="printResetOptionsBtn" data-i18n="printResetBtn">استعادة الافتراضي</button>
+            </div>
+          </div>
+          <div id="printDatesChecklist" class="print-dates-checklist"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost close-modal" data-close="printOptionsModal" data-i18n="closeBtn">إغلاق</button>
+        <button type="button" class="btn btn-primary" id="printFromModalBtn"><span>🖨</span> <span data-i18n="printNowBtn">طباعة الآن</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rename Modal -->
+  <div id="renameModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="renameModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="renameModalTitle" data-i18n="renameModalTitle">تعديل الاسم</h2>
+        <button type="button" class="btn btn-icon close-modal" data-close="renameModal">✕</button>
+      </div>
+      <form id="renameForm">
+        <div class="modal-body">
+          <div class="form-field">
+            <label for="renameInput" data-i18n="renameInputLabel">الاسم الجديد:</label>
+            <input type="text" id="renameInput" autocomplete="off" required />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost close-modal" data-close="renameModal" data-i18n="cancelBtn">إلغاء</button>
+          <button type="submit" class="btn btn-primary" data-i18n="saveEditBtn">حفظ التعديل</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirm Modal -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="confirmModalTitle" data-i18n="confirmModalTitle">تأكيد الإجراء</h2>
+        <button type="button" class="btn btn-icon close-modal" data-close="confirmModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmMessage" class="modal-desc"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost close-modal" data-close="confirmModal" data-i18n="cancelBtn">إلغاء</button>
+        <button type="button" class="btn btn-primary" id="confirmAcceptBtn" data-i18n="confirmBtn">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import Excel Modal -->
+  <div id="importExcelModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="importExcelModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="importExcelModalTitle" data-i18n="importExcelModalTitle">استيراد البيانات من Excel / CSV</h2>
+        <button type="button" class="btn btn-icon close-modal" data-close="importExcelModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc" data-i18n="importExcelDesc">
+          اختر ملف Excel واحد أو أكثر (.xlsx أو .xls أو .csv). إذا احتوى الملف على عدة أوراق، سيتم قراءة كل ورقة كجدول مستقل:
+        </p>
+        <div class="form-field">
+          <input type="file" id="importExcelFileInput" multiple accept=".xlsx,.xls,.csv,.tsv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" />
+        </div>
+        <div id="importPreviewBox" class="import-preview-box hidden"></div>
+        <div class="print-options-section">
+          <h3 data-i18n="importModeHeading">طريقة الاستيراد</h3>
+          <div class="radio-row">
+            <label class="check-item"><input type="radio" name="excelImportMode" value="separate" checked /> <span data-i18n="importModeSeparate">جدول مستقل لكل ورقة/ملف</span></label>
+            <label class="check-item"><input type="radio" name="excelImportMode" value="merge" /> <span data-i18n="importModeMerge">دمج مع الجدول الحالي</span></label>
+            <label class="check-item"><input type="radio" name="excelImportMode" value="replace" /> <span data-i18n="importModeReplace">استبدال الجدول الحالي</span></label>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost close-modal" data-close="importExcelModal" data-i18n="cancelBtn">إلغاء</button>
+        <button type="button" class="btn btn-primary" id="confirmImportExcelBtn" data-i18n="confirmImportBtn" disabled>استيراد البيانات</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script>
+(() => {
+  "use strict";
+
+  const STORAGE_KEY = "attendance_system_v1";
+  const MAX_UNDO = 30;
+
+  const STATUS_META = {
+    empty: { symbol: "—", label: "غير مسجل", className: "status-empty" },
+    present: { symbol: "✓", label: "حاضر", className: "status-present" },
+    absent: { symbol: "✗", label: "غائب", className: "status-absent" },
+    excused: { symbol: "!", label: "بعذر", className: "status-excused" },
+  };
+
+  const STATUS_CYCLE = ["empty", "present", "absent", "excused"];
+
+  const DAYS_BY_LANG = {
+    ar: ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"],
+    en: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+  };
+
+  const DAYS_SHORT_BY_LANG = {
+    ar: ["أح", "إث", "ثل", "أر", "خم", "جم", "سب"],
+    en: ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"],
+  };
+
+  const MONTHS_BY_LANG = {
+    ar: [
+      "يناير",
+      "فبراير",
+      "مارس",
+      "أبريل",
+      "مايو",
+      "يونيو",
+      "يوليو",
+      "أغسطس",
+      "سبتمبر",
+      "أكتوبر",
+      "نوفمبر",
+      "ديسمبر",
+    ],
+    en: [
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December",
+    ],
+  };
+
+  const I18N = {
+    ar: {
+      defaultAppTitle: "نظام متابعة الحضور والغياب",
+      defaultMainSheet: "الجدول الرئيسي",
+      sheetsTitle: "الجداول",
+      newSheetBtn: "+ جديد",
+      newSheetTitle: "إنشاء جدول جديد مستقل",
+      closeMenuTitle: "إغلاق القائمة",
+      toggleSidebarTitle: "إظهار / إخفاء الشريط الجانبي للجداول",
+      undoBtn: "تراجع",
+      undoTitle: "تراجع عن آخر تعديل",
+      importExcelBtn: "استيراد Excel",
+      importExcelTitle: "استيراد أسماء أو سجلات من ملف Excel أو CSV",
+      exportExcelBtn: "تصدير Excel",
+      exportExcelTitle: "تصدير إلى ملف Excel مع عنوان الجدول والتنسيق",
+      exportCsvBtn: "تصدير CSV",
+      exportCsvTitle: "تصدير إلى ملف CSV",
+      backupBtn: "نسخ / استعادة",
+      backupTitle: "نسخ احتياطي أو استعادة البيانات",
+      printOptionsBtn: "خيارات الطباعة",
+      printOptionsTitle: "تحديد الأعمدة والحقول الظاهرة عند الطباعة",
+      printBtn: "طباعة",
+      printTitle: "طباعة كشف الحضور",
+      statTotalPeople: "إجمالي الأسماء",
+      statTotalPresent: "إجمالي علامات الحضور (✓)",
+      statTotalAbsent: "إجمالي علامات الغياب (✗)",
+      statTotalExcused: "بعذر / مستأذن (!)",
+      statAttendanceRate: "نسبة الحضور العامة",
+      statTotalPayments: "إجمالي الدفعات",
+      personNamePlaceholder: "أضف اسماً جديداً...",
+      addPersonBtn: "+ إضافة",
+      bulkAddBtn: "إضافة عدة أسماء",
+      modeMonth: "عرض شهري",
+      modeSingle: "تاريخ معين",
+      modeRange: "من تاريخ - إلى تاريخ",
+      modeCustom: "تواريخ مخصصة",
+      prevMonthTitle: "الشهر السابق",
+      nextMonthTitle: "الشهر التالي",
+      prevDayTitle: "اليوم السابق",
+      nextDayTitle: "اليوم التالي",
+      todayBtn: "اليوم",
+      rangeStartLabel: "تاريخ البداية:",
+      rangeEndLabel: "تاريخ النهاية:",
+      hideWeekendsLabel: "إخفاء العطلة",
+      hideWeekendsTitle: "إخفاء أيام العطلة المحددة من الجدول",
+      weekendDaysLabel: "أيام العطلة:",
+      restoreDatesBtn: "استعادة التواريخ",
+      restoreDatesTitle: "استعادة التواريخ المحذوفة في هذه الفترة",
+      addCustomDateBtn: "+ إضافة تاريخ",
+      addWeekBtn: "+ أسبوع من اليوم",
+      addWeekTitle: "إضافة 7 أيام قادمة من اليوم",
+      tableTitleLabel: "عنوان الجدول:",
+      tableTitlePlaceholder: "أضف عنواناً للجدول (اختياري)...",
+      fontSizeLabel: "حجم خط الجدول:",
+      font10: "10px (صغير جداً)",
+      font11: "11px (مضغوط)",
+      font12: "12px (صغير)",
+      font14: "14px (افتراضي)",
+      font16: "16px (كبير)",
+      font18: "18px (كبير جداً)",
+      font20: "20px (ضخم)",
+      enablePaymentsLabel: "حساب الدفعات (اختياري)",
+      enablePaymentsTitle: "تفعيل حقل اختياري لحساب إجمالي الدفعات حسب عدد أيام الحضور",
+      dailyPaymentLabel: "دفعة اليوم الواحد:",
+      searchPlaceholder: "ابحث عن اسم...",
+      filterAll: "الكل",
+      filterPresent: "الحضور فقط (✓)",
+      filterAbsent: "الغياب فقط (✗)",
+      filterExcused: "الاعتذار فقط (!)",
+      tapModeLabel: "عند النقر على الخانة:",
+      tapModeTitle: "اختر ما يحدث عند لمس أو الضغط على الخانة (مفيد جداً للموبايل)",
+      tapCycle: "تبديل تلقائي (✓ / ✗ / !)",
+      tapPresent: "تعيين حاضر (✓)",
+      tapAbsent: "تعيين غائب (✗)",
+      tapExcused: "تعيين بعذر (!)",
+      tapEmpty: "مسح الحالة (—)",
+      legendPresent: "حاضر",
+      legendAbsent: "غائب",
+      legendExcused: "بعذر",
+      legendEmpty: "غير مسجل",
+      legendHint: "اضغط على الخانة للتبديل، أو كليك يمين لاختيار الحالة",
+      clearAllBtn: "مسح الكل",
+      clearAllTitle: "مسح جميع الأسماء والسجلات",
+      ctxPresent: "حاضر",
+      ctxAbsent: "غائب",
+      ctxExcused: "بعذر / مستأذن",
+      ctxClear: "مسح الحالة",
+      bulkModalTitle: "إضافة عدة أسماء دفعة واحدة",
+      bulkModalDesc: "اكتب كل اسم في سطر مستقل (أو مفصولاً بفاصلة):",
+      bulkNamesPlaceholder: "أحمد محمد\nسارة علي\nخالد عبدالله",
+      cancelBtn: "إلغاء",
+      confirmBulkAddBtn: "إضافة الأسماء",
+      backupModalTitle: "النسخ الاحتياطي وإعدادات الكشف",
+      sheetTitleInputLabel: "عنوان الكشف (يظهر في الأعلى وعند الطباعة):",
+      sheetTitleInputPlaceholder: "مثال: سجل حضور دورة البرمجة",
+      exportJsonHeading: "تصدير نسخة احتياطية (JSON)",
+      exportJsonDesc: "احفظ جميع الأسماء والتواريخ وسجلات الحضور في ملف على جهازك.",
+      exportJsonBtn: "تنزيل ملف النسخة الاحتياطية",
+      importJsonHeading: "استعادة من ملف (JSON)",
+      importJsonDesc: "اختر ملف نسخة احتياطية سابق لاسترجاع البيانات.",
+      loadSampleBtn: "إعادة تحميل بيانات تجريبية",
+      saveCloseBtn: "حفظ وإغلاق",
+      printModalTitle: "خيارات الأعمدة والحقول عند الطباعة",
+      printModalDesc: "اختر العناصر والأعمدة التي تريد إظهارها أو إخفاءها عند الطباعة (تُحفظ تلقائياً ولا تؤثر على العرض أثناء الإدخال):",
+      printGeneralSection: "الحقول العامة",
+      optPrintHeader: "ترويسة الطباعة (العنوان والفترة)",
+      optPrintTableTitle: "عنوان الجدول",
+      optPrintStats: "بطاقات الإحصائيات العلوية",
+      optPrintFooter: "صف الإجمالي السفلي",
+      printColsSection: "أعمدة الجدول",
+      optPrintIndex: "عمود الترقيم (#)",
+      optPrintDates: "أعمدة التواريخ",
+      optPrintPresentCol: "عمود حاضر (✓)",
+      optPrintAbsentCol: "عمود غائب (✗)",
+      optPrintExcusedCol: "عمود بعذر (!)",
+      optPrintRateCol: "عمود نسبة الحضور (%)",
+      optPrintPaymentCol: "عمود إجمالي الدفعات",
+      printDatesSection: "تواريخ محددة للطباعة",
+      printShowAllBtn: "إظهار الكل",
+      printResetBtn: "استعادة الافتراضي",
+      closeBtn: "إغلاق",
+      printNowBtn: "طباعة الآن",
+      renameModalTitle: "تعديل الاسم",
+      renameSheetModalTitle: "إعادة تسمية الجدول",
+      renameInputLabel: "الاسم الجديد:",
+      saveEditBtn: "حفظ التعديل",
+      confirmModalTitle: "تأكيد الإجراء",
+      confirmBtn: "تأكيد",
+      importExcelModalTitle: "استيراد البيانات من Excel / CSV",
+      importExcelDesc: "اختر ملف Excel واحد أو أكثر (.xlsx أو .xls أو .csv). إذا احتوى الملف على عدة أوراق، سيتم قراءة كل ورقة كجدول مستقل:",
+      importModeHeading: "طريقة الاستيراد",
+      importModeSeparate: "جدول مستقل لكل ورقة/ملف",
+      importModeMerge: "دمج مع الجدول الحالي",
+      importModeReplace: "استبدال الجدول الحالي",
+      confirmImportBtn: "استيراد البيانات",
+      colName: "الاسم",
+      colPresent: "حاضر ✓",
+      colAbsent: "غائب ✗",
+      colExcused: "بعذر !",
+      colRate: "النسبة",
+      colPayment: "إجمالي الدفعات",
+      footTotalDay: "إجمالي اليوم ({n})",
+      exportTotalRow: "الإجمالي ({n})",
+      exportColRate: "نسبة الحضور",
+      exportColPresent: "حاضر (✓)",
+      exportColAbsent: "غائب (✗)",
+      exportColExcused: "بعذر (!)",
+      statusEmpty: "غير مسجل",
+      statusPresent: "حاضر",
+      statusAbsent: "غائب",
+      statusExcused: "بعذر",
+      periodMonth: "الشهر: {label} ({n} يوم)",
+      periodSingle: "التاريخ: {date} ({day})",
+      periodRange: "الفترة: من {start} إلى {end} ({n} يوم)",
+      periodCustom: "تواريخ مخصصة ({n} يوم)",
+      printDateStamp: "تاريخ الطباعة: {date}",
+      emptyNoPeople: "لا توجد أسماء بعد. أضف اسماً من الحقل بالأعلى للبدء.",
+      emptyAllExcluded: "تم حذف جميع التواريخ في هذه الفترة. يمكنك استعادتها من زر «استعادة التواريخ» بالأعلى.",
+      emptyInvalidOrder: "تاريخ البداية يجب أن يكون قبل أو مساوياً لتاريخ النهاية.",
+      emptyTooLong: "الفترة المحددة طويلة جداً (الحد الأقصى 366 يوماً).",
+      emptyAllWeekends: "كل الأيام في الفترة المحددة هي ضمن أيام العطلة المختارة.",
+      emptyPickRange: "اختر تاريخ البداية وتاريخ النهاية من الأعلى.",
+      emptyCustom: "لا توجد تواريخ محددة في الوضع المخصص. أضف تاريخاً من الأعلى للبدء.",
+      emptySearch: "لا توجد نتائج مطابقة للبحث \"{q}\".",
+      emptyFilter: "لا توجد أسماء مطابقة لخيار التصفية المحدد في هذه الفترة.",
+      noVisibleDates: "لا توجد تواريخ معروضة حالياً.",
+      renameSheetTooltip: "إعادة تسمية الجدول",
+      deleteSheetTooltip: "حذف الجدول",
+      editPersonTooltip: "تعديل الاسم",
+      deletePersonTooltip: "حذف الاسم",
+      removeDateTooltip: "حذف تاريخ {date}",
+      markAllPresentTooltip: "تحديد الكل حاضر ({date})",
+      markAllAbsentTooltip: "تحديد الكل غائب ({date})",
+      toastUndo: "تم التراجع عن آخر تعديل",
+      toastAddedPerson: "تمت إضافة الاسم",
+      toastAddedBulk: "تمت إضافة {n} أسماء",
+      toastEnterOneName: "أدخل اسماً واحداً على الأقل",
+      toastSheetCreated: "تم إنشاء \"{name}\"",
+      toastMinOneSheet: "يجب أن يبقى جدول واحد على الأقل",
+      toastSheetDeleted: "تم حذف \"{name}\"",
+      toastPersonDeleted: "تم حذف \"{name}\"",
+      toastSheetRenamed: "تم تعديل اسم الجدول",
+      toastPersonRenamed: "تم تعديل الاسم",
+      toastMarkedPresent: "تم تحديد الكل حاضر ليوم {date}",
+      toastMarkedAbsent: "تم تحديد الكل غائب ليوم {date}",
+      toastDateExists: "هذا التاريخ مضاف بالفعل",
+      toastDateAdded: "تمت إضافة تاريخ {date}",
+      toastDaysAdded: "تمت إضافة {n} أيام",
+      toastWeekExists: "جميع أيام الأسبوع مضافة بالفعل",
+      toastDateRemoved: "تم حذف تاريخ {date}",
+      toastDatesRestored: "تمت استعادة التواريخ المحذوفة",
+      toastNoExportData: "لا توجد بيانات كافية للتصدير",
+      toastCsvExported: "تم تصدير ملف CSV مع عنوان الجدول بنجاح",
+      toastExcelExported: "تم تصدير ملف Excel مع عنوان الجدول بنجاح",
+      toastBackupExported: "تم تنزيل النسخة الاحتياطية لجميع الجداول",
+      toastClearedAll: "تم مسح جميع البيانات",
+      toastPrintReset: "تمت استعادة خيارات الطباعة الافتراضية",
+      toastJsonRestored: "تمت استعادة البيانات بنجاح",
+      toastJsonInvalid: "الملف غير صالح أو تالف",
+      toastSampleLoaded: "تم تحميل البيانات التجريبية",
+      toastImportedSeparate: "تم استيراد {n} جدول/جداول مستقلة بنجاح",
+      toastImportedReplaceMulti: "تم استبدال الجدول الحالي وإضافة {n} جداول مستقلة",
+      toastImportedReplaceSingle: "تم استبدال الجدول بـ {n} اسم",
+      toastImportedMerge: "تم دمج {n} جدول (أسماء جديدة: {added})",
+      confirmDeleteSheet: "هل تريد حذف جدول \"{name}\" بالكامل؟",
+      confirmDeletePerson: "هل تريد حذف \"{name}\" وجميع سجلاته؟",
+      confirmClearAll: "هل تريد مسح جميع الأسماء وسجلات الحضور للبدء من جديد؟",
+      confirmLoadSample: "سيتم استبدال الجداول الحالية ببيانات تجريبية. متابعة؟",
+      importNoValidTables: "لم يتم العثور على أي جداول أو أسماء صالحة في الملفات المختارة.",
+      importReadSummaryHeader: "تمت قراءة {n} جدول/جداول:",
+      importSummaryLine: "{i}. {name}: {p} اسم",
+      importSummaryDates: "، {d} تاريخ",
+      importSummaryMarks: "، {m} علامة",
+      importNoDeflate: "المتصفح لا يدعم فك ضغط .xlsx مباشرة. يرجى حفظ الملف من Excel بصيغة CSV UTF-8 أو .xls ثم استيراده.",
+      importReadError: "تعذر قراءة الملفات. تأكد من أن الملفات بصيغة Excel (.xlsx / .xls) أو CSV صالحة.",
+    },
+    en: {
+      defaultAppTitle: "Attendance Tracking System",
+      defaultMainSheet: "Main Sheet",
+      sheetsTitle: "Sheets",
+      newSheetBtn: "+ New",
+      newSheetTitle: "Create a new independent sheet",
+      closeMenuTitle: "Close menu",
+      toggleSidebarTitle: "Show / Hide sheets sidebar",
+      undoBtn: "Undo",
+      undoTitle: "Undo last change",
+      importExcelBtn: "Import Excel",
+      importExcelTitle: "Import names or records from Excel or CSV",
+      exportExcelBtn: "Export Excel",
+      exportExcelTitle: "Export to Excel with table title and formatting",
+      exportCsvBtn: "Export CSV",
+      exportCsvTitle: "Export to CSV file",
+      backupBtn: "Backup / Restore",
+      backupTitle: "Backup or restore data",
+      printOptionsBtn: "Print Options",
+      printOptionsTitle: "Choose columns and fields to show when printing",
+      printBtn: "Print",
+      printTitle: "Print attendance sheet",
+      statTotalPeople: "Total People",
+      statTotalPresent: "Total Present (✓)",
+      statTotalAbsent: "Total Absent (✗)",
+      statTotalExcused: "Excused (!)",
+      statAttendanceRate: "Overall Attendance",
+      statTotalPayments: "Total Payments",
+      personNamePlaceholder: "Add a new name...",
+      addPersonBtn: "+ Add",
+      bulkAddBtn: "Bulk Add Names",
+      modeMonth: "Monthly",
+      modeSingle: "Specific Date",
+      modeRange: "Start - End Date",
+      modeCustom: "Custom Dates",
+      prevMonthTitle: "Previous month",
+      nextMonthTitle: "Next month",
+      prevDayTitle: "Previous day",
+      nextDayTitle: "Next day",
+      todayBtn: "Today",
+      rangeStartLabel: "Start Date:",
+      rangeEndLabel: "End Date:",
+      hideWeekendsLabel: "Hide Holidays",
+      hideWeekendsTitle: "Hide selected holiday days from the table",
+      weekendDaysLabel: "Holidays:",
+      restoreDatesBtn: "Restore Dates",
+      restoreDatesTitle: "Restore deleted dates in this period",
+      addCustomDateBtn: "+ Add Date",
+      addWeekBtn: "+7 Days",
+      addWeekTitle: "Add next 7 days from today",
+      tableTitleLabel: "Table Title:",
+      tableTitlePlaceholder: "Add table title (optional)...",
+      fontSizeLabel: "Table Font Size:",
+      font10: "10px (Tiny)",
+      font11: "11px (Compact)",
+      font12: "12px (Small)",
+      font14: "14px (Default)",
+      font16: "16px (Large)",
+      font18: "18px (X-Large)",
+      font20: "20px (Huge)",
+      enablePaymentsLabel: "Enable Payments (Optional)",
+      enablePaymentsTitle: "Optional field to calculate total payments from present days",
+      dailyPaymentLabel: "Daily Rate:",
+      searchPlaceholder: "Search by name...",
+      filterAll: "All",
+      filterPresent: "Present Only (✓)",
+      filterAbsent: "Absent Only (✗)",
+      filterExcused: "Excused Only (!)",
+      tapModeLabel: "On Cell Tap:",
+      tapModeTitle: "Choose what happens when tapping a cell (great for mobile)",
+      tapCycle: "Auto Cycle (✓ / ✗ / !)",
+      tapPresent: "Set Present (✓)",
+      tapAbsent: "Set Absent (✗)",
+      tapExcused: "Set Excused (!)",
+      tapEmpty: "Clear Status (—)",
+      legendPresent: "Present",
+      legendAbsent: "Absent",
+      legendExcused: "Excused",
+      legendEmpty: "Unmarked",
+      legendHint: "Click cell to toggle, or right-click to pick a status",
+      clearAllBtn: "Clear All",
+      clearAllTitle: "Clear all names and records",
+      ctxPresent: "Present",
+      ctxAbsent: "Absent",
+      ctxExcused: "Excused",
+      ctxClear: "Clear Status",
+      bulkModalTitle: "Bulk Add Names",
+      bulkModalDesc: "Enter each name on a separate line (or comma-separated):",
+      bulkNamesPlaceholder: "John Doe\nSarah Ali\nMark Smith",
+      cancelBtn: "Cancel",
+      confirmBulkAddBtn: "Add Names",
+      backupModalTitle: "Backup & Sheet Settings",
+      sheetTitleInputLabel: "Sheet Header Title (top & print):",
+      sheetTitleInputPlaceholder: "e.g., Course Attendance Log",
+      exportJsonHeading: "Export Backup (JSON)",
+      exportJsonDesc: "Save all sheets, names, dates, and attendance records to a file.",
+      exportJsonBtn: "Download Backup File",
+      importJsonHeading: "Restore from File (JSON)",
+      importJsonDesc: "Choose a previous backup file to restore data.",
+      loadSampleBtn: "Reload Sample Data",
+      saveCloseBtn: "Save & Close",
+      printModalTitle: "Print Column & Field Options",
+      printModalDesc: "Choose which elements and columns to show or hide when printing (saved automatically, does not affect screen editing):",
+      printGeneralSection: "General Fields",
+      optPrintHeader: "Print Header (Title & Period)",
+      optPrintTableTitle: "Table Title",
+      optPrintStats: "Top Summary Cards",
+      optPrintFooter: "Bottom Totals Row",
+      printColsSection: "Table Columns",
+      optPrintIndex: "Index Column (#)",
+      optPrintDates: "Date Columns",
+      optPrintPresentCol: "Present Column (✓)",
+      optPrintAbsentCol: "Absent Column (✗)",
+      optPrintExcusedCol: "Excused Column (!)",
+      optPrintRateCol: "Attendance Rate (%)",
+      optPrintPaymentCol: "Total Payments Column",
+      printDatesSection: "Specific Dates to Print",
+      printShowAllBtn: "Show All",
+      printResetBtn: "Reset Defaults",
+      closeBtn: "Close",
+      printNowBtn: "Print Now",
+      renameModalTitle: "Edit Name",
+      renameSheetModalTitle: "Rename Sheet",
+      renameInputLabel: "New Name:",
+      saveEditBtn: "Save Changes",
+      confirmModalTitle: "Confirm Action",
+      confirmBtn: "Confirm",
+      importExcelModalTitle: "Import from Excel / CSV",
+      importExcelDesc: "Select one or more Excel (.xlsx, .xls) or CSV files. Multiple worksheets will be read as separate independent sheets:",
+      importModeHeading: "Import Mode",
+      importModeSeparate: "Separate sheet per file/tab",
+      importModeMerge: "Merge into current sheet",
+      importModeReplace: "Replace current sheet",
+      confirmImportBtn: "Import Data",
+      colName: "Name",
+      colPresent: "Present ✓",
+      colAbsent: "Absent ✗",
+      colExcused: "Excused !",
+      colRate: "Rate",
+      colPayment: "Total Payments",
+      footTotalDay: "Daily Total ({n})",
+      exportTotalRow: "Total ({n})",
+      exportColRate: "Attendance Rate",
+      exportColPresent: "Present (✓)",
+      exportColAbsent: "Absent (✗)",
+      exportColExcused: "Excused (!)",
+      statusEmpty: "Unmarked",
+      statusPresent: "Present",
+      statusAbsent: "Absent",
+      statusExcused: "Excused",
+      periodMonth: "Month: {label} ({n} days)",
+      periodSingle: "Date: {date} ({day})",
+      periodRange: "Range: {start} to {end} ({n} days)",
+      periodCustom: "Custom Dates ({n} days)",
+      printDateStamp: "Printed on: {date}",
+      emptyNoPeople: "No names yet. Add a name above to get started.",
+      emptyAllExcluded: "All dates in this period were deleted. Use \"Restore Dates\" above to bring them back.",
+      emptyInvalidOrder: "Start date must be before or equal to end date.",
+      emptyTooLong: "Selected date range is too long (max 366 days).",
+      emptyAllWeekends: "All days in the selected range are marked as holiday days.",
+      emptyPickRange: "Choose start and end dates above.",
+      emptyCustom: "No dates in custom mode yet. Add a date above to start.",
+      emptySearch: "No results matching \"{q}\".",
+      emptyFilter: "No names match the selected status filter in this period.",
+      noVisibleDates: "No visible dates.",
+      renameSheetTooltip: "Rename sheet",
+      deleteSheetTooltip: "Delete sheet",
+      editPersonTooltip: "Edit name",
+      deletePersonTooltip: "Delete name",
+      removeDateTooltip: "Delete date {date}",
+      markAllPresentTooltip: "Mark all present ({date})",
+      markAllAbsentTooltip: "Mark all absent ({date})",
+      toastUndo: "Undid last change",
+      toastAddedPerson: "Name added",
+      toastAddedBulk: "Added {n} names",
+      toastEnterOneName: "Enter at least one name",
+      toastSheetCreated: "Created \"{name}\"",
+      toastMinOneSheet: "At least one sheet must remain",
+      toastSheetDeleted: "Deleted \"{name}\"",
+      toastPersonDeleted: "Deleted \"{name}\"",
+      toastSheetRenamed: "Sheet renamed",
+      toastPersonRenamed: "Name updated",
+      toastMarkedPresent: "Marked all present for {date}",
+      toastMarkedAbsent: "Marked all absent for {date}",
+      toastDateExists: "Date already added",
+      toastDateAdded: "Added date {date}",
+      toastDaysAdded: "Added {n} days",
+      toastWeekExists: "All 7 days are already added",
+      toastDateRemoved: "Removed date {date}",
+      toastDatesRestored: "Restored deleted dates",
+      toastNoExportData: "Not enough data to export",
+      toastCsvExported: "Exported CSV with table title",
+      toastExcelExported: "Exported Excel file with table title",
+      toastBackupExported: "Backup downloaded for all sheets",
+      toastClearedAll: "Cleared all data",
+      toastPrintReset: "Restored default print options",
+      toastJsonRestored: "Data restored successfully",
+      toastJsonInvalid: "Invalid or corrupted backup file",
+      toastSampleLoaded: "Sample data loaded",
+      toastImportedSeparate: "Imported {n} independent sheet(s)",
+      toastImportedReplaceMulti: "Replaced current sheet and added {n} independent sheets",
+      toastImportedReplaceSingle: "Replaced sheet with {n} names",
+      toastImportedMerge: "Merged {n} sheet(s) (new names: {added})",
+      confirmDeleteSheet: "Delete sheet \"{name}\" completely?",
+      confirmDeletePerson: "Delete \"{name}\" and all their records?",
+      confirmClearAll: "Clear all names and attendance records to start fresh?",
+      confirmLoadSample: "This will replace current sheets with sample data. Continue?",
+      importNoValidTables: "No valid sheets or names found in selected files.",
+      importReadSummaryHeader: "Parsed {n} sheet(s):",
+      importSummaryLine: "{i}. {name}: {p} names",
+      importSummaryDates: ", {d} dates",
+      importSummaryMarks: ", {m} marks",
+      importNoDeflate: "This browser cannot decompress .xlsx directly. Please save as CSV UTF-8 or .xls in Excel and import it.",
+      importReadError: "Could not read files. Make sure they are valid Excel (.xlsx / .xls) or CSV files.",
+    },
+  };
+
+  // --- Date Utilities (local calendar safe) ---
+  function pad2(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  function toISODate(date) {
+    return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+  }
+
+  function toMonthString(date) {
+    return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}`;
+  }
+
+  function parseISODate(iso) {
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(y, m - 1, d);
+  }
+
+  function getTodayISO() {
+    return toISODate(new Date());
+  }
+
+  function getMonthDates(monthStr, hideWeekends, weekendDays = [5, 6]) {
+    const [year, month] = monthStr.split("-").map(Number);
+    if (!year || !month) return [];
+    const weekendSet = new Set(weekendDays);
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const dates = [];
+    for (let day = 1; day <= daysInMonth; day++) {
+      const d = new Date(year, month - 1, day);
+      const dow = d.getDay();
+      if (hideWeekends && weekendSet.has(dow)) continue;
+      dates.push(toISODate(d));
+    }
+    return dates;
+  }
+
+  function getRangeDatesResult(startIso, endIso, hideWeekends, weekendDays = [5, 6]) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startIso) || !/^\d{4}-\d{2}-\d{2}$/.test(endIso)) {
+      return { dates: [], error: "missing" };
+    }
+    const start = parseISODate(startIso);
+    const end = parseISODate(endIso);
+    if (start > end) {
+      return { dates: [], error: "invalid_order" };
+    }
+    const msPerDay = 24 * 60 * 60 * 1000;
+    const totalDays = Math.round((end - start) / msPerDay) + 1;
+    if (totalDays > 366) {
+      return { dates: [], error: "too_long" };
+    }
+    const weekendSet = new Set(weekendDays);
+    const dates = [];
+    for (let i = 0; i < totalDays; i++) {
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      const dow = d.getDay();
+      if (hideWeekends && weekendSet.has(dow)) continue;
+      dates.push(toISODate(d));
+    }
+    return { dates, error: dates.length === 0 ? "all_filtered" : null };
+  }
+
+  function getLang() {
+    return typeof workspace !== "undefined" && workspace?.lang === "en" ? "en" : "ar";
+  }
+
+  function t(key, vars = {}) {
+    const lang = getLang();
+    let str = (I18N[lang] && I18N[lang][key]) || I18N.ar[key] || key;
+    for (const [k, v] of Object.entries(vars)) {
+      str = str.replaceAll(`{${k}}`, String(v));
+    }
+    return str;
+  }
+
+  function getDayName(dow) {
+    return DAYS_BY_LANG[getLang()][dow] || "";
+  }
+
+  function getDayShort(dow) {
+    return DAYS_SHORT_BY_LANG[getLang()][dow] || "";
+  }
+
+  function getStatusLabel(status) {
+    if (status === "present") return t("statusPresent");
+    if (status === "absent") return t("statusAbsent");
+    if (status === "excused") return t("statusExcused");
+    return t("statusEmpty");
+  }
+
+  function getDisplayAppTitle(rawTitle) {
+    if (!rawTitle || rawTitle === I18N.ar.defaultAppTitle || rawTitle === I18N.en.defaultAppTitle) {
+      return t("defaultAppTitle");
+    }
+    return rawTitle;
+  }
+
+  function getDisplaySheetName(rawName) {
+    if (rawName === I18N.ar.defaultMainSheet || rawName === I18N.en.defaultMainSheet) {
+      return t("defaultMainSheet");
+    }
+    return rawName;
+  }
+
+  function formatMonthLabel(monthStr) {
+    const [year, month] = monthStr.split("-").map(Number);
+    if (!year || !month) return monthStr;
+    const months = MONTHS_BY_LANG[getLang()];
+    return `${months[month - 1]} ${year}`;
+  }
+
+  function createId() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      return window.crypto.randomUUID();
+    }
+    return `p_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  const DEFAULT_PRINT_OPTIONS = {
+    showPrintHeader: true,
+    showTableTitle: true,
+    showStats: true,
+    showFooter: true,
+    showIndex: true,
+    showDates: true,
+    showPresentCol: true,
+    showAbsentCol: true,
+    showExcusedCol: true,
+    showRateCol: true,
+    showPaymentCol: true,
+  };
+
+  function defaultPrintOptions() {
+    return { ...DEFAULT_PRINT_OPTIONS };
+  }
+
+  function formatAmount(value) {
+    const num = Number(value);
+    if (!Number.isFinite(num)) return "0";
+    const rounded = Math.round(num * 100) / 100;
+    return rounded.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  }
+
+  // --- Default / Sample State ---
+  function createEmptySheetState(sheetName = "جدول جديد") {
+    const now = new Date();
+    const monthStr = toMonthString(now);
+    const todayIso = toISODate(now);
+    const rangeStartDefault = toISODate(
+      new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6)
+    );
+    return {
+      id: createId(),
+      sheetName,
+      title: "نظام متابعة الحضور والغياب",
+      tableTitle: sheetName === "الجدول الرئيسي" ? "" : sheetName,
+      tableFontSize: 14,
+      printOptions: defaultPrintOptions(),
+      hiddenPrintDates: [],
+      excludedDates: [],
+      statusFilter: "all",
+      enablePayments: false,
+      dailyPayment: 0,
+      mode: "month",
+      selectedMonth: monthStr,
+      singleDate: todayIso,
+      rangeStart: rangeStartDefault,
+      rangeEnd: todayIso,
+      hideWeekends: false,
+      weekendDays: [5, 6],
+      customDates: [],
+      people: [],
+      records: {},
+    };
+  }
+
+  function createSampleState() {
+    const now = new Date();
+    const monthStr = toMonthString(now);
+    const todayIso = toISODate(now);
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), Math.max(1, now.getDate() - 1));
+    const twoDaysAgo = new Date(now.getFullYear(), now.getMonth(), Math.max(1, now.getDate() - 2));
+
+    const sampleNames = [
+      "أحمد محمد علي",
+      "سارة خالد إبراهيم",
+      "عمر عبدالله حسن",
+      "نور الهدى يوسف",
+      "كريم طارق محمود",
+      "مريم سامي عادل",
+    ];
+
+    const people = sampleNames.map((name) => ({ id: createId(), name }));
+    const records = {};
+
+    const sampleDates = [toISODate(twoDaysAgo), toISODate(yesterday), todayIso];
+    const pattern = [
+      ["present", "present", "present"],
+      ["present", "absent", "present"],
+      ["present", "present", "excused"],
+      ["absent", "present", "present"],
+      ["present", "present", "absent"],
+      ["excused", "present", "present"],
+    ];
+
+    people.forEach((p, idx) => {
+      sampleDates.forEach((dIso, dIdx) => {
+        if (dIso.startsWith(monthStr)) {
+          records[recordKey(p.id, dIso)] = pattern[idx][dIdx];
+        }
+      });
+    });
+
+    const rangeStartDefault = toISODate(
+      new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6)
+    );
+
+    return {
+      id: createId(),
+      sheetName: "الجدول الرئيسي",
+      title: "نظام متابعة الحضور والغياب",
+      tableTitle: "",
+      tableFontSize: 14,
+      printOptions: defaultPrintOptions(),
+      hiddenPrintDates: [],
+      excludedDates: [],
+      statusFilter: "all",
+      enablePayments: false,
+      dailyPayment: 0,
+      mode: "month",
+      selectedMonth: monthStr,
+      singleDate: todayIso,
+      rangeStart: rangeStartDefault,
+      rangeEnd: todayIso,
+      hideWeekends: false,
+      weekendDays: [5, 6],
+      customDates: [...new Set(sampleDates)].sort(),
+      people,
+      records,
+    };
+  }
+
+  function createSampleWorkspace() {
+    const firstSheet = createSampleState();
+    return {
+      lang: "ar",
+      activeSheetId: firstSheet.id,
+      sheets: [firstSheet],
+    };
+  }
+
+  function loadWorkspace() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return createSampleWorkspace();
+      const parsed = JSON.parse(raw);
+      return normalizeWorkspace(parsed);
+    } catch {
+      return createSampleWorkspace();
+    }
+  }
+
+  function normalizeState(raw, fallbackSheetName = "الجدول الرئيسي") {
+    const now = new Date();
+    const fallbackMonth = toMonthString(now);
+    const fallbackEnd = toISODate(now);
+    const fallbackStart = toISODate(
+      new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6)
+    );
+    const people = Array.isArray(raw?.people)
+      ? raw.people
+          .filter((p) => p && typeof p.name === "string" && p.name.trim())
+          .map((p) => ({ id: String(p.id || createId()), name: p.name.trim() }))
+      : [];
+
+    const customDates = Array.isArray(raw?.customDates)
+      ? [...new Set(raw.customDates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))]
+      : [];
+
+    const records = {};
+    if (raw?.records && typeof raw.records === "object") {
+      for (const [k, v] of Object.entries(raw.records)) {
+        if (v === "present" || v === "absent" || v === "excused") {
+          records[k] = v;
+        }
+      }
+    }
+
+    const mode =
+      raw?.mode === "custom" || raw?.mode === "range" || raw?.mode === "single"
+        ? raw.mode
+        : "month";
+
+    const fontSizeNum = Number(raw?.tableFontSize);
+    const tableFontSize =
+      Number.isFinite(fontSizeNum) && fontSizeNum >= 10 && fontSizeNum <= 24
+        ? Math.round(fontSizeNum)
+        : 14;
+
+    const printOptions = defaultPrintOptions();
+    if (raw?.printOptions && typeof raw.printOptions === "object") {
+      for (const key of Object.keys(DEFAULT_PRINT_OPTIONS)) {
+        if (typeof raw.printOptions[key] === "boolean") {
+          printOptions[key] = raw.printOptions[key];
+        }
+      }
+    }
+
+    const hiddenPrintDates = Array.isArray(raw?.hiddenPrintDates)
+      ? [...new Set(raw.hiddenPrintDates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))]
+      : [];
+
+    const excludedDates = Array.isArray(raw?.excludedDates)
+      ? [...new Set(raw.excludedDates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort()
+      : [];
+
+    const validFilters = new Set(["all", "present", "absent", "excused"]);
+    const statusFilter = validFilters.has(raw?.statusFilter) ? raw.statusFilter : "all";
+
+    const dailyNum = Number(raw?.dailyPayment);
+    const dailyPayment = Number.isFinite(dailyNum) && dailyNum >= 0 ? dailyNum : 0;
+
+    const tableTitle = typeof raw?.tableTitle === "string" ? raw.tableTitle : "";
+    const sheetName =
+      typeof raw?.sheetName === "string" && raw.sheetName.trim()
+        ? raw.sheetName.trim()
+        : tableTitle.trim() || fallbackSheetName;
+
+    const weekendDays = Array.isArray(raw?.weekendDays)
+      ? [
+          ...new Set(
+            raw.weekendDays
+              .map(Number)
+              .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+          ),
+        ]
+      : [5, 6];
+
+    return {
+      id: String(raw?.id || createId()),
+      sheetName,
+      title: typeof raw?.title === "string" && raw.title.trim() ? raw.title.trim() : "نظام متابعة الحضور والغياب",
+      tableTitle,
+      tableFontSize,
+      printOptions,
+      hiddenPrintDates,
+      excludedDates,
+      statusFilter,
+      enablePayments: Boolean(raw?.enablePayments),
+      dailyPayment,
+      mode,
+      selectedMonth: /^\d{4}-\d{2}$/.test(raw?.selectedMonth) ? raw.selectedMonth : fallbackMonth,
+      singleDate: /^\d{4}-\d{2}-\d{2}$/.test(raw?.singleDate) ? raw.singleDate : fallbackEnd,
+      rangeStart: /^\d{4}-\d{2}-\d{2}$/.test(raw?.rangeStart) ? raw.rangeStart : fallbackStart,
+      rangeEnd: /^\d{4}-\d{2}-\d{2}$/.test(raw?.rangeEnd) ? raw.rangeEnd : fallbackEnd,
+      hideWeekends: Boolean(raw?.hideWeekends),
+      weekendDays,
+      customDates,
+      people,
+      records,
+    };
+  }
+
+  function normalizeWorkspace(raw) {
+    const lang = raw?.lang === "en" ? "en" : "ar";
+    if (Array.isArray(raw?.sheets) && raw.sheets.length > 0) {
+      const sheets = raw.sheets.map((s, idx) => normalizeState(s, `جدول ${idx + 1}`));
+      const hasActive = sheets.some((s) => s.id === raw.activeSheetId);
+      return {
+        lang,
+        activeSheetId: hasActive ? raw.activeSheetId : sheets[0].id,
+        sheets,
+      };
+    }
+    const migrated = normalizeState(raw, "الجدول الرئيسي");
+    return {
+      lang,
+      activeSheetId: migrated.id,
+      sheets: [migrated],
+    };
+  }
+
+  function recordKey(personId, dateIso) {
+    return `${personId}|${dateIso}`;
+  }
+
+  // --- App State & Undo ---
+  function checkStorageAvailable() {
+    try {
+      const testKey = "__att_test__";
+      window.localStorage.setItem(testKey, "1");
+      window.localStorage.removeItem(testKey);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  const storageAvailable = checkStorageAvailable();
+  let workspace = loadWorkspace();
+  let state = workspace.sheets.find((s) => s.id === workspace.activeSheetId) || workspace.sheets[0];
+  let searchQuery = "";
+  let undoStack = [];
+  let contextTarget = null; // { personId, dateIso }
+  let renameTargetId = null;
+  let renameMode = "person"; // "person" | "sheet"
+  let confirmCallback = null;
+  let toastTimer = null;
+
+  function syncActiveStateRef() {
+    state = workspace.sheets.find((s) => s.id === workspace.activeSheetId) || workspace.sheets[0];
+  }
+
+  function saveState() {
+    if (!storageAvailable) return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(workspace));
+    } catch {
+      // Ignore quota/security errors silently after initial check
+    }
+  }
+
+  function pushUndo() {
+    undoStack.push(JSON.stringify(workspace));
+    if (undoStack.length > MAX_UNDO) {
+      undoStack.shift();
+    }
+    updateUndoButton();
+  }
+
+  function undo() {
+    if (undoStack.length === 0) return;
+    const prev = undoStack.pop();
+    workspace = normalizeWorkspace(JSON.parse(prev));
+    syncActiveStateRef();
+    saveState();
+    render();
+    showToast(t("toastUndo"));
+  }
+
+  // --- DOM Elements ---
+  const el = {
+    sheetTitleHeading: document.getElementById("sheetTitleHeading"),
+    periodSubtitle: document.getElementById("periodSubtitle"),
+    printTitle: document.getElementById("printTitle"),
+    printMeta: document.getElementById("printMeta"),
+
+    statTotalPeople: document.getElementById("statTotalPeople"),
+    statTotalPresent: document.getElementById("statTotalPresent"),
+    statTotalAbsent: document.getElementById("statTotalAbsent"),
+    statTotalExcused: document.getElementById("statTotalExcused"),
+    statAttendanceRate: document.getElementById("statAttendanceRate"),
+    statPaymentCard: document.getElementById("statPaymentCard"),
+    statTotalPayments: document.getElementById("statTotalPayments"),
+
+    undoBtn: document.getElementById("undoBtn"),
+    langToggleBtn: document.getElementById("langToggleBtn"),
+    importExcelBtn: document.getElementById("importExcelBtn"),
+    exportExcelBtn: document.getElementById("exportExcelBtn"),
+    exportCsvBtn: document.getElementById("exportCsvBtn"),
+    backupBtn: document.getElementById("backupBtn"),
+    printOptionsBtn: document.getElementById("printOptionsBtn"),
+    printHiddenBadge: document.getElementById("printHiddenBadge"),
+    printBtn: document.getElementById("printBtn"),
+
+    sheetsSidebar: document.getElementById("sheetsSidebar"),
+    sidebarBackdrop: document.getElementById("sidebarBackdrop"),
+    toggleSidebarBtn: document.getElementById("toggleSidebarBtn"),
+    toggleSidebarCount: document.getElementById("toggleSidebarCount"),
+    closeSidebarBtn: document.getElementById("closeSidebarBtn"),
+    sheetsCountBadge: document.getElementById("sheetsCountBadge"),
+    sheetsTabs: document.getElementById("sheetsTabs"),
+    addSheetBtn: document.getElementById("addSheetBtn"),
+
+    addPersonForm: document.getElementById("addPersonForm"),
+    personNameInput: document.getElementById("personNameInput"),
+    bulkAddBtn: document.getElementById("bulkAddBtn"),
+
+    modeMonthBtn: document.getElementById("modeMonthBtn"),
+    modeSingleBtn: document.getElementById("modeSingleBtn"),
+    modeRangeBtn: document.getElementById("modeRangeBtn"),
+    modeCustomBtn: document.getElementById("modeCustomBtn"),
+    monthControls: document.getElementById("monthControls"),
+    singleControls: document.getElementById("singleControls"),
+    rangeControls: document.getElementById("rangeControls"),
+    customControls: document.getElementById("customControls"),
+    weekendFilterLabel: document.getElementById("weekendFilterLabel"),
+    weekendDaysControl: document.getElementById("weekendDaysControl"),
+
+    prevMonthBtn: document.getElementById("prevMonthBtn"),
+    monthPicker: document.getElementById("monthPicker"),
+    nextMonthBtn: document.getElementById("nextMonthBtn"),
+    prevSingleDayBtn: document.getElementById("prevSingleDayBtn"),
+    singleDateInput: document.getElementById("singleDateInput"),
+    nextSingleDayBtn: document.getElementById("nextSingleDayBtn"),
+    todaySingleDayBtn: document.getElementById("todaySingleDayBtn"),
+    rangeStartInput: document.getElementById("rangeStartInput"),
+    rangeEndInput: document.getElementById("rangeEndInput"),
+    hideWeekendsToggle: document.getElementById("hideWeekendsToggle"),
+
+    customDateInput: document.getElementById("customDateInput"),
+    addCustomDateBtn: document.getElementById("addCustomDateBtn"),
+    addWeekDatesBtn: document.getElementById("addWeekDatesBtn"),
+    restoreExcludedDatesBtn: document.getElementById("restoreExcludedDatesBtn"),
+    excludedDatesCount: document.getElementById("excludedDatesCount"),
+
+    searchInput: document.getElementById("searchInput"),
+    statusFilterGroup: document.getElementById("statusFilterGroup"),
+    tapModeSelect: document.getElementById("tapModeSelect"),
+    tableTitleInput: document.getElementById("tableTitleInput"),
+    tableFontSizeSelect: document.getElementById("tableFontSizeSelect"),
+    enablePaymentsToggle: document.getElementById("enablePaymentsToggle"),
+    dailyPaymentField: document.getElementById("dailyPaymentField"),
+    dailyPaymentInput: document.getElementById("dailyPaymentInput"),
+    clearDemoBtn: document.getElementById("clearDemoBtn"),
+
+    tableTitleBar: document.getElementById("tableTitleBar"),
+    tableTitleDisplay: document.getElementById("tableTitleDisplay"),
+    attendanceTable: document.getElementById("attendanceTable"),
+    tableHead: document.getElementById("tableHead"),
+    tableBody: document.getElementById("tableBody"),
+    tableFoot: document.getElementById("tableFoot"),
+    emptyState: document.getElementById("emptyState"),
+    emptyStateMessage: document.getElementById("emptyStateMessage"),
+
+    cellContextMenu: document.getElementById("cellContextMenu"),
+
+    bulkAddModal: document.getElementById("bulkAddModal"),
+    bulkNamesTextarea: document.getElementById("bulkNamesTextarea"),
+    confirmBulkAddBtn: document.getElementById("confirmBulkAddBtn"),
+
+    backupModal: document.getElementById("backupModal"),
+    sheetTitleInput: document.getElementById("sheetTitleInput"),
+    exportJsonBtn: document.getElementById("exportJsonBtn"),
+    importJsonInput: document.getElementById("importJsonInput"),
+    loadSampleBtn: document.getElementById("loadSampleBtn"),
+    saveSettingsBtn: document.getElementById("saveSettingsBtn"),
+
+    printOptionsModal: document.getElementById("printOptionsModal"),
+    optPrintHeader: document.getElementById("optPrintHeader"),
+    optPrintTableTitle: document.getElementById("optPrintTableTitle"),
+    optPrintStats: document.getElementById("optPrintStats"),
+    optPrintFooter: document.getElementById("optPrintFooter"),
+    optPrintIndex: document.getElementById("optPrintIndex"),
+    optPrintDates: document.getElementById("optPrintDates"),
+    optPrintPresentCol: document.getElementById("optPrintPresentCol"),
+    optPrintAbsentCol: document.getElementById("optPrintAbsentCol"),
+    optPrintExcusedCol: document.getElementById("optPrintExcusedCol"),
+    optPrintRateCol: document.getElementById("optPrintRateCol"),
+    optPrintPaymentCol: document.getElementById("optPrintPaymentCol"),
+    printDatesChecklist: document.getElementById("printDatesChecklist"),
+    printSelectAllDatesBtn: document.getElementById("printSelectAllDatesBtn"),
+    printResetOptionsBtn: document.getElementById("printResetOptionsBtn"),
+    printFromModalBtn: document.getElementById("printFromModalBtn"),
+
+    renameModal: document.getElementById("renameModal"),
+    renameModalTitle: document.getElementById("renameModalTitle"),
+    renameForm: document.getElementById("renameForm"),
+    renameInput: document.getElementById("renameInput"),
+
+    confirmModal: document.getElementById("confirmModal"),
+    confirmMessage: document.getElementById("confirmMessage"),
+    confirmAcceptBtn: document.getElementById("confirmAcceptBtn"),
+
+    importExcelModal: document.getElementById("importExcelModal"),
+    importExcelFileInput: document.getElementById("importExcelFileInput"),
+    importPreviewBox: document.getElementById("importPreviewBox"),
+    confirmImportExcelBtn: document.getElementById("confirmImportExcelBtn"),
+
+    toast: document.getElementById("toast"),
+  };
+
+  // --- Derived Data ---
+  function getRawPeriodDatesInfo() {
+    if (state.mode === "month") {
+      return {
+        dates: getMonthDates(state.selectedMonth, state.hideWeekends, state.weekendDays),
+        error: null,
+      };
+    }
+    if (state.mode === "single") {
+      return {
+        dates: /^\d{4}-\d{2}-\d{2}$/.test(state.singleDate) ? [state.singleDate] : [],
+        error: null,
+      };
+    }
+    if (state.mode === "range") {
+      return getRangeDatesResult(
+        state.rangeStart,
+        state.rangeEnd,
+        state.hideWeekends,
+        state.weekendDays
+      );
+    }
+    return { dates: state.customDates, error: null };
+  }
+
+  function getVisibleDatesInfo() {
+    const rawInfo = getRawPeriodDatesInfo();
+    if (state.mode === "custom" || state.mode === "single" || rawInfo.dates.length === 0) {
+      return { ...rawInfo, excludedInView: 0 };
+    }
+    const excludedSet = new Set(state.excludedDates);
+    const filtered = rawInfo.dates.filter((d) => !excludedSet.has(d));
+    const excludedInView = rawInfo.dates.length - filtered.length;
+    return {
+      dates: filtered,
+      error: filtered.length === 0 && excludedInView > 0 ? "all_excluded" : rawInfo.error,
+      excludedInView,
+    };
+  }
+
+  function getVisibleDates() {
+    return getVisibleDatesInfo().dates;
+  }
+
+  function getFilteredPeople(visibleDates = getVisibleDates()) {
+    const q = searchQuery.trim().toLowerCase();
+    let list = q
+      ? state.people.filter((p) => p.name.toLowerCase().includes(q))
+      : state.people;
+
+    if (state.statusFilter !== "all" && visibleDates.length > 0) {
+      list = list.filter((p) =>
+        visibleDates.some((d) => getStatus(p.id, d) === state.statusFilter)
+      );
+    }
+    return list;
+  }
+
+  function getStatus(personId, dateIso) {
+    return state.records[recordKey(personId, dateIso)] || "empty";
+  }
+
+  function setStatus(personId, dateIso, status) {
+    const key = recordKey(personId, dateIso);
+    if (status === "empty") {
+      delete state.records[key];
+    } else {
+      state.records[key] = status;
+    }
+  }
+
+  // --- Rendering ---
+  function updateUndoButton() {
+    el.undoBtn.disabled = undoStack.length === 0;
+  }
+
+  function applyPrintAndTableStyles(visibleDates) {
+    // Table title display
+    const cleanTableTitle = state.tableTitle.trim();
+    if (cleanTableTitle) {
+      el.tableTitleBar.classList.remove("hidden");
+      el.tableTitleDisplay.textContent = cleanTableTitle;
+    } else {
+      el.tableTitleBar.classList.add("hidden");
+      el.tableTitleDisplay.textContent = "";
+    }
+    if (el.tableTitleInput.value !== state.tableTitle) {
+      el.tableTitleInput.value = state.tableTitle;
+    }
+
+    // Table font size
+    el.attendanceTable.style.setProperty("--table-font-size", `${state.tableFontSize}px`);
+    el.tableFontSizeSelect.value = String(state.tableFontSize);
+
+    // Optional Payments UI sync
+    el.enablePaymentsToggle.checked = state.enablePayments;
+    el.dailyPaymentField.classList.toggle("hidden", !state.enablePayments);
+    el.statPaymentCard.classList.toggle("hidden", !state.enablePayments);
+    if (document.activeElement !== el.dailyPaymentInput) {
+      el.dailyPaymentInput.value = state.dailyPayment > 0 ? String(state.dailyPayment) : "";
+    }
+
+    // Status filter buttons sync
+    el.statusFilterGroup.querySelectorAll("button[data-filter]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.filter === state.statusFilter);
+    });
+
+    // Body print visibility classes
+    const opts = state.printOptions;
+    const bodyClassMap = {
+      "print-hide-header": !opts.showPrintHeader,
+      "print-hide-table-title": !opts.showTableTitle,
+      "print-hide-stats": !opts.showStats,
+      "print-hide-footer": !opts.showFooter,
+      "print-hide-index": !opts.showIndex,
+      "print-hide-dates": !opts.showDates,
+      "print-hide-present": !opts.showPresentCol,
+      "print-hide-absent": !opts.showAbsentCol,
+      "print-hide-excused": !opts.showExcusedCol,
+      "print-hide-rate": !opts.showRateCol,
+      "print-hide-payment": !opts.showPaymentCol,
+    };
+
+    let hiddenCount = 0;
+    for (const [cls, isHidden] of Object.entries(bodyClassMap)) {
+      document.body.classList.toggle(cls, isHidden);
+      if (isHidden) hiddenCount++;
+    }
+
+    const visibleDateSet = new Set(visibleDates);
+    const hiddenVisibleDatesCount = state.hiddenPrintDates.filter((d) =>
+      visibleDateSet.has(d)
+    ).length;
+    const totalHidden = hiddenCount + hiddenVisibleDatesCount;
+
+    if (totalHidden > 0) {
+      el.printHiddenBadge.textContent = String(totalHidden);
+      el.printHiddenBadge.classList.remove("hidden");
+    } else {
+      el.printHiddenBadge.classList.add("hidden");
+    }
+  }
+
+  function applyLanguage() {
+    const lang = getLang();
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "en" ? "ltr" : "rtl";
+    if (el.langToggleBtn) {
+      el.langToggleBtn.textContent = lang === "en" ? "🌐 عربي" : "🌐 EN";
+    }
+
+    document.querySelectorAll("[data-i18n]").forEach((node) => {
+      node.textContent = t(node.dataset.i18n);
+    });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach((node) => {
+      node.placeholder = t(node.dataset.i18nPlaceholder);
+    });
+    document.querySelectorAll("[data-i18n-title]").forEach((node) => {
+      node.title = t(node.dataset.i18nTitle);
+    });
+
+    el.weekendDaysControl.querySelectorAll("button[data-dow]").forEach((btn) => {
+      const dow = Number(btn.dataset.dow);
+      btn.textContent = getDayShort(dow);
+      btn.title = getDayName(dow);
+    });
+  }
+
+  function renderSheetsBar() {
+    el.sheetsCountBadge.textContent = String(workspace.sheets.length);
+    el.toggleSidebarCount.textContent = String(workspace.sheets.length);
+
+    const frag = document.createDocumentFragment();
+    workspace.sheets.forEach((sheet) => {
+      const isActive = sheet.id === state.id;
+      const displaySheetName = getDisplaySheetName(sheet.sheetName);
+      const tab = document.createElement("div");
+      tab.className = `sheet-tab${isActive ? " active" : ""}`;
+      tab.setAttribute("role", "button");
+      tab.setAttribute("tabindex", "0");
+      tab.dataset.sheetId = sheet.id;
+      tab.title = displaySheetName;
+
+      const mainPart = document.createElement("div");
+      mainPart.className = "sheet-tab-main";
+
+      const titleSpan = document.createElement("span");
+      titleSpan.className = "sheet-tab-title";
+      titleSpan.textContent = displaySheetName;
+
+      const countSpan = document.createElement("span");
+      countSpan.className = "sheet-tab-count";
+      countSpan.textContent = String(sheet.people.length);
+
+      mainPart.append(titleSpan, countSpan);
+
+      const actionsPart = document.createElement("div");
+      actionsPart.className = "sheet-tab-actions";
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "sheet-tab-btn";
+      editBtn.textContent = "✎";
+      editBtn.title = t("renameSheetTooltip");
+      editBtn.dataset.sheetAction = "rename";
+      editBtn.dataset.sheetId = sheet.id;
+
+      actionsPart.appendChild(editBtn);
+
+      if (workspace.sheets.length > 1) {
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "sheet-tab-btn danger";
+        delBtn.textContent = "×";
+        delBtn.title = t("deleteSheetTooltip");
+        delBtn.dataset.sheetAction = "delete";
+        delBtn.dataset.sheetId = sheet.id;
+        actionsPart.appendChild(delBtn);
+      }
+
+      tab.append(mainPart, actionsPart);
+      frag.appendChild(tab);
+    });
+    el.sheetsTabs.replaceChildren(frag);
+  }
+
+  function render() {
+    syncActiveStateRef();
+    applyLanguage();
+    renderSheetsBar();
+    const { dates, error: datesError, excludedInView } = getVisibleDatesInfo();
+    const filteredPeople = getFilteredPeople(dates);
+    const todayIso = getTodayISO();
+
+    applyPrintAndTableStyles(dates);
+
+    if (state.mode !== "custom" && state.mode !== "single" && excludedInView > 0) {
+      el.excludedDatesCount.textContent = String(excludedInView);
+      el.restoreExcludedDatesBtn.classList.remove("hidden");
+    } else {
+      el.restoreExcludedDatesBtn.classList.add("hidden");
+    }
+
+    // Titles & controls sync
+    const displayAppTitle = getDisplayAppTitle(state.title);
+    el.sheetTitleHeading.textContent = displayAppTitle;
+    el.printTitle.textContent = displayAppTitle;
+    document.title = displayAppTitle;
+
+    el.modeMonthBtn.classList.toggle("active", state.mode === "month");
+    el.modeSingleBtn.classList.toggle("active", state.mode === "single");
+    el.modeRangeBtn.classList.toggle("active", state.mode === "range");
+    el.modeCustomBtn.classList.toggle("active", state.mode === "custom");
+    el.monthControls.classList.toggle("hidden", state.mode !== "month");
+    el.singleControls.classList.toggle("hidden", state.mode !== "single");
+    el.rangeControls.classList.toggle("hidden", state.mode !== "range");
+    el.customControls.classList.toggle("hidden", state.mode !== "custom");
+    el.weekendFilterLabel.classList.toggle(
+      "hidden",
+      state.mode === "custom" || state.mode === "single"
+    );
+    el.weekendDaysControl.classList.toggle(
+      "hidden",
+      state.mode === "custom" || state.mode === "single"
+    );
+
+    el.monthPicker.value = state.selectedMonth;
+    el.singleDateInput.value = state.singleDate;
+    el.rangeStartInput.value = state.rangeStart;
+    el.rangeEndInput.value = state.rangeEnd;
+    el.hideWeekendsToggle.checked = state.hideWeekends;
+
+    const weekendSet = new Set(state.weekendDays);
+    el.weekendDaysControl.querySelectorAll("button[data-dow]").forEach((btn) => {
+      const dow = Number(btn.dataset.dow);
+      btn.classList.toggle("active", weekendSet.has(dow));
+    });
+
+    let periodText = "";
+    if (state.mode === "month") {
+      periodText = t("periodMonth", {
+        label: formatMonthLabel(state.selectedMonth),
+        n: dates.length,
+      });
+    } else if (state.mode === "single") {
+      const sd = parseISODate(state.singleDate);
+      periodText = t("periodSingle", {
+        date: state.singleDate,
+        day: getDayName(sd.getDay()),
+      });
+    } else if (state.mode === "range") {
+      periodText = t("periodRange", {
+        start: state.rangeStart,
+        end: state.rangeEnd,
+        n: dates.length,
+      });
+    } else {
+      periodText = t("periodCustom", { n: dates.length });
+    }
+    el.periodSubtitle.textContent = periodText;
+    el.printMeta.textContent = `${periodText} — ${t("printDateStamp", { date: todayIso })}`;
+
+    updateUndoButton();
+
+    // Compute stats across visible dates and all people (or filtered? Let's compute across all people for visible dates)
+    let totalPresent = 0;
+    let totalAbsent = 0;
+    let totalExcused = 0;
+
+    state.people.forEach((p) => {
+      dates.forEach((d) => {
+        const st = getStatus(p.id, d);
+        if (st === "present") totalPresent++;
+        else if (st === "absent") totalAbsent++;
+        else if (st === "excused") totalExcused++;
+      });
+    });
+
+    const recordedTotal = totalPresent + totalAbsent + totalExcused;
+    const overallRate = recordedTotal > 0 ? Math.round((totalPresent / recordedTotal) * 100) : 0;
+
+    el.statTotalPeople.textContent = String(state.people.length);
+    el.statTotalPresent.textContent = String(totalPresent);
+    el.statTotalAbsent.textContent = String(totalAbsent);
+    el.statTotalExcused.textContent = String(totalExcused);
+    el.statAttendanceRate.textContent = `${overallRate}%`;
+    el.statTotalPayments.textContent = formatAmount(totalPresent * state.dailyPayment);
+
+    // Empty check
+    if (state.people.length === 0 || dates.length === 0) {
+      el.attendanceTable.classList.add("hidden");
+      el.emptyState.classList.remove("hidden");
+      if (state.people.length === 0) {
+        el.emptyStateMessage.textContent = t("emptyNoPeople");
+      } else if (datesError === "all_excluded") {
+        el.emptyStateMessage.textContent = t("emptyAllExcluded");
+      } else if (state.mode === "range") {
+        if (datesError === "invalid_order") {
+          el.emptyStateMessage.textContent = t("emptyInvalidOrder");
+        } else if (datesError === "too_long") {
+          el.emptyStateMessage.textContent = t("emptyTooLong");
+        } else if (datesError === "all_filtered") {
+          el.emptyStateMessage.textContent = t("emptyAllWeekends");
+        } else {
+          el.emptyStateMessage.textContent = t("emptyPickRange");
+        }
+      } else {
+        el.emptyStateMessage.textContent = t("emptyCustom");
+      }
+      return;
+    }
+
+    if (filteredPeople.length === 0) {
+      el.attendanceTable.classList.add("hidden");
+      el.emptyState.classList.remove("hidden");
+      el.emptyStateMessage.textContent = searchQuery.trim()
+        ? t("emptySearch", { q: searchQuery })
+        : t("emptyFilter");
+      return;
+    }
+
+    el.attendanceTable.classList.remove("hidden");
+    el.emptyState.classList.add("hidden");
+
+    renderTableHead(dates, todayIso);
+    renderTableBody(filteredPeople, dates, todayIso);
+    renderTableFoot(filteredPeople, dates);
+  }
+
+  function renderTableHead(dates, todayIso) {
+    const tr = document.createElement("tr");
+    const weekendSet = new Set(state.weekendDays);
+
+    const thIdx = document.createElement("th");
+    thIdx.className = "col-index";
+    thIdx.textContent = "#";
+    tr.appendChild(thIdx);
+
+    const thName = document.createElement("th");
+    thName.className = "col-name";
+    thName.textContent = t("colName");
+    tr.appendChild(thName);
+
+    dates.forEach((dateIso) => {
+      const d = parseISODate(dateIso);
+      const dow = d.getDay();
+      const isWeekend = weekendSet.has(dow);
+      const isToday = dateIso === todayIso;
+
+      const th = document.createElement("th");
+      th.className = "date-col-th col-date";
+      if (isWeekend) th.classList.add("is-weekend");
+      if (isToday) th.classList.add("is-today");
+      if (state.hiddenPrintDates.includes(dateIso)) th.classList.add("print-hide-date");
+      th.title = `${dateIso} (${getDayName(dow)})`;
+
+      const inner = document.createElement("div");
+      inner.className = "date-header-inner";
+
+      const dayRow = document.createElement("div");
+      dayRow.className = "date-day-row";
+
+      const dayName = document.createElement("span");
+      dayName.className = "date-day-name";
+      dayName.textContent = getDayShort(dow);
+      dayName.title = getDayName(dow);
+
+      if (state.mode !== "single") {
+        const btnRemoveDate = document.createElement("button");
+        btnRemoveDate.type = "button";
+        btnRemoveDate.className = "col-quick-btn remove-date";
+        btnRemoveDate.textContent = "×";
+        btnRemoveDate.title = t("removeDateTooltip", { date: dateIso });
+        btnRemoveDate.dataset.action = "remove-date";
+        btnRemoveDate.dataset.date = dateIso;
+        dayRow.append(dayName, btnRemoveDate);
+      } else {
+        dayRow.append(dayName);
+      }
+
+      const dayNum = document.createElement("span");
+      dayNum.className = "date-day-num";
+      dayNum.textContent =
+        state.mode === "month"
+          ? String(d.getDate())
+          : state.mode === "single"
+          ? dateIso
+          : `${d.getDate()}/${d.getMonth() + 1}`;
+
+      const actions = document.createElement("div");
+      actions.className = "date-col-actions";
+
+      const btnAllPresent = document.createElement("button");
+      btnAllPresent.type = "button";
+      btnAllPresent.className = "col-quick-btn mark-present";
+      btnAllPresent.textContent = "✓";
+      btnAllPresent.title = t("markAllPresentTooltip", { date: dateIso });
+      btnAllPresent.dataset.action = "col-present";
+      btnAllPresent.dataset.date = dateIso;
+
+      const btnAllAbsent = document.createElement("button");
+      btnAllAbsent.type = "button";
+      btnAllAbsent.className = "col-quick-btn mark-absent";
+      btnAllAbsent.textContent = "✗";
+      btnAllAbsent.title = t("markAllAbsentTooltip", { date: dateIso });
+      btnAllAbsent.dataset.action = "col-absent";
+      btnAllAbsent.dataset.date = dateIso;
+
+      actions.append(btnAllPresent, btnAllAbsent);
+
+      inner.append(dayRow, dayNum, actions);
+      th.appendChild(inner);
+      tr.appendChild(th);
+    });
+
+    const summaryHeaders = [
+      { label: t("colPresent"), cls: "col-stat col-present" },
+      { label: t("colAbsent"), cls: "col-stat col-absent" },
+      { label: t("colExcused"), cls: "col-stat col-excused" },
+      { label: t("colRate"), cls: "col-rate" },
+    ];
+    if (state.enablePayments) {
+      summaryHeaders.push({ label: t("colPayment"), cls: "col-stat col-payment" });
+    }
+    summaryHeaders.forEach(({ label, cls }) => {
+      const th = document.createElement("th");
+      th.className = cls;
+      th.textContent = label;
+      tr.appendChild(th);
+    });
+
+    el.tableHead.replaceChildren(tr);
+  }
+
+  function renderTableBody(people, dates, todayIso) {
+    const fragment = document.createDocumentFragment();
+    const weekendSet = new Set(state.weekendDays);
+
+    people.forEach((person, index) => {
+      const tr = document.createElement("tr");
+
+      // Index cell
+      const tdIdx = document.createElement("td");
+      tdIdx.className = "col-index";
+      tdIdx.textContent = String(index + 1);
+      tr.appendChild(tdIdx);
+
+      // Name cell
+      const tdName = document.createElement("td");
+      tdName.className = "col-name";
+
+      const personCell = document.createElement("div");
+      personCell.className = "person-cell";
+
+      const nameSpan = document.createElement("span");
+      nameSpan.className = "person-name";
+      nameSpan.textContent = person.name;
+      nameSpan.title = person.name;
+
+      const actionsDiv = document.createElement("div");
+      actionsDiv.className = "person-actions";
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "mini-btn";
+      editBtn.textContent = "✎";
+      editBtn.title = t("editPersonTooltip");
+      editBtn.dataset.action = "edit-person";
+      editBtn.dataset.personId = person.id;
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "mini-btn danger";
+      delBtn.textContent = "🗑";
+      delBtn.title = t("deletePersonTooltip");
+      delBtn.dataset.action = "delete-person";
+      delBtn.dataset.personId = person.id;
+
+      actionsDiv.append(editBtn, delBtn);
+      personCell.append(nameSpan, actionsDiv);
+      tdName.appendChild(personCell);
+      tr.appendChild(tdName);
+
+      // Date cells
+      let pCount = 0;
+      let aCount = 0;
+      let eCount = 0;
+
+      dates.forEach((dateIso) => {
+        const d = parseISODate(dateIso);
+        const dow = d.getDay();
+        const status = getStatus(person.id, dateIso);
+        if (status === "present") pCount++;
+        else if (status === "absent") aCount++;
+        else if (status === "excused") eCount++;
+
+        const td = document.createElement("td");
+        td.className = "att-td col-date";
+        if (weekendSet.has(dow)) td.classList.add("is-weekend");
+        if (dateIso === todayIso) td.classList.add("is-today");
+        if (state.hiddenPrintDates.includes(dateIso)) td.classList.add("print-hide-date");
+
+        const meta = STATUS_META[status];
+        const isDimmed = state.statusFilter !== "all" && status !== state.statusFilter;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `att-cell-btn ${meta.className}`;
+        if (isDimmed) btn.classList.add("is-dimmed");
+        btn.textContent = isDimmed ? "·" : meta.symbol;
+        const statusLabel = getStatusLabel(status);
+        btn.title = `${person.name} | ${dateIso}: ${statusLabel}`;
+        btn.setAttribute("aria-label", `${person.name} ${dateIso} ${statusLabel}`);
+        btn.dataset.personId = person.id;
+        btn.dataset.date = dateIso;
+
+        td.appendChild(btn);
+        tr.appendChild(td);
+      });
+
+      // Row Summary cells
+      const tdP = document.createElement("td");
+      tdP.className = "col-stat col-present foot-p";
+      tdP.textContent = String(pCount);
+
+      const tdA = document.createElement("td");
+      tdA.className = "col-stat col-absent foot-a";
+      tdA.textContent = String(aCount);
+
+      const tdE = document.createElement("td");
+      tdE.className = "col-stat col-excused";
+      tdE.style.color = "var(--excused-text)";
+      tdE.textContent = String(eCount);
+
+      const tdRate = document.createElement("td");
+      tdRate.className = "col-rate";
+      const totalMarked = pCount + aCount + eCount;
+      const pill = document.createElement("span");
+      if (totalMarked === 0) {
+        pill.className = "rate-pill rate-none";
+        pill.textContent = "—";
+      } else {
+        const pct = Math.round((pCount / totalMarked) * 100);
+        pill.className =
+          pct >= 80
+            ? "rate-pill rate-high"
+            : pct >= 50
+            ? "rate-pill rate-mid"
+            : "rate-pill rate-low";
+        pill.textContent = `${pct}%`;
+      }
+      tdRate.appendChild(pill);
+
+      tr.append(tdP, tdA, tdE, tdRate);
+      if (state.enablePayments) {
+        const tdPay = document.createElement("td");
+        tdPay.className = "col-stat col-payment";
+        tdPay.textContent = formatAmount(pCount * state.dailyPayment);
+        tr.appendChild(tdPay);
+      }
+      fragment.appendChild(tr);
+    });
+
+    el.tableBody.replaceChildren(fragment);
+  }
+
+  function renderTableFoot(people, dates) {
+    const tr = document.createElement("tr");
+
+    const tdIdx = document.createElement("td");
+    tdIdx.className = "col-index";
+    tdIdx.textContent = "";
+    tr.appendChild(tdIdx);
+
+    const tdLabel = document.createElement("td");
+    tdLabel.className = "col-name";
+    tdLabel.textContent = t("footTotalDay", { n: people.length });
+    tr.appendChild(tdLabel);
+
+    let sumP = 0;
+    let sumA = 0;
+    let sumE = 0;
+
+    dates.forEach((dateIso) => {
+      let dayP = 0;
+      let dayA = 0;
+      people.forEach((p) => {
+        const st = getStatus(p.id, dateIso);
+        if (st === "present") dayP++;
+        else if (st === "absent") dayA++;
+        else if (st === "excused") sumE++;
+      });
+      sumP += dayP;
+      sumA += dayA;
+
+      const td = document.createElement("td");
+      td.className = "col-date";
+      if (state.hiddenPrintDates.includes(dateIso)) td.classList.add("print-hide-date");
+      const wrap = document.createElement("div");
+      wrap.className = "foot-counts";
+
+      const spP = document.createElement("span");
+      spP.className = "foot-p";
+      spP.textContent = `✓ ${dayP}`;
+
+      const spA = document.createElement("span");
+      spA.className = "foot-a";
+      spA.textContent = `✗ ${dayA}`;
+
+      wrap.append(spP, spA);
+      td.appendChild(wrap);
+      tr.appendChild(td);
+    });
+
+    const tdTotalP = document.createElement("td");
+    tdTotalP.className = "col-present foot-p";
+    tdTotalP.textContent = String(sumP);
+
+    const tdTotalA = document.createElement("td");
+    tdTotalA.className = "col-absent foot-a";
+    tdTotalA.textContent = String(sumA);
+
+    const tdTotalE = document.createElement("td");
+    tdTotalE.className = "col-excused";
+    tdTotalE.style.color = "var(--excused-text)";
+    tdTotalE.textContent = String(sumE);
+
+    const tdTotalRate = document.createElement("td");
+    tdTotalRate.className = "col-rate";
+    const totalMarked = sumP + sumA + sumE;
+    tdTotalRate.textContent = totalMarked > 0 ? `${Math.round((sumP / totalMarked) * 100)}%` : "—";
+
+    tr.append(tdTotalP, tdTotalA, tdTotalE, tdTotalRate);
+    if (state.enablePayments) {
+      const tdTotalPay = document.createElement("td");
+      tdTotalPay.className = "col-payment";
+      tdTotalPay.textContent = formatAmount(sumP * state.dailyPayment);
+      tr.appendChild(tdTotalPay);
+    }
+    el.tableFoot.replaceChildren(tr);
+  }
+
+  // --- Actions ---
+  function addPerson(name) {
+    const clean = name.trim();
+    if (!clean) return false;
+    pushUndo();
+    state.people.push({ id: createId(), name: clean });
+    saveState();
+    render();
+    return true;
+  }
+
+  function addBulkNames(rawText) {
+    const names = rawText
+      .split(/[\n,،]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (names.length === 0) return 0;
+    pushUndo();
+    names.forEach((name) => {
+      state.people.push({ id: createId(), name });
+    });
+    saveState();
+    render();
+    return names.length;
+  }
+
+  function openConfirm(message, onConfirm) {
+    el.confirmMessage.textContent = message;
+    confirmCallback = onConfirm;
+    openModal(el.confirmModal);
+  }
+
+  function renamePerson(personId) {
+    const person = state.people.find((p) => p.id === personId);
+    if (!person) return;
+    renameMode = "person";
+    renameTargetId = personId;
+    el.renameModalTitle.textContent = t("renameModalTitle");
+    el.renameInput.value = person.name;
+    openModal(el.renameModal);
+    el.renameInput.focus();
+    el.renameInput.select();
+  }
+
+  function selectSheet(sheetId) {
+    if (workspace.activeSheetId === sheetId) return;
+    if (!workspace.sheets.some((s) => s.id === sheetId)) return;
+    workspace.activeSheetId = sheetId;
+    syncActiveStateRef();
+    saveState();
+    render();
+  }
+
+  function addNewSheet() {
+    pushUndo();
+    const nextNum = workspace.sheets.length + 1;
+    const prefix = getLang() === "en" ? "Sheet" : "جدول";
+    const newSheet = createEmptySheetState(`${prefix} ${nextNum}`);
+    workspace.sheets.push(newSheet);
+    workspace.activeSheetId = newSheet.id;
+    syncActiveStateRef();
+    saveState();
+    render();
+    showToast(t("toastSheetCreated", { name: newSheet.sheetName }));
+  }
+
+  function renameSheet(sheetId) {
+    const sheet = workspace.sheets.find((s) => s.id === sheetId);
+    if (!sheet) return;
+    renameMode = "sheet";
+    renameTargetId = sheetId;
+    el.renameModalTitle.textContent = t("renameSheetModalTitle");
+    el.renameInput.value = getDisplaySheetName(sheet.sheetName);
+    openModal(el.renameModal);
+    el.renameInput.focus();
+    el.renameInput.select();
+  }
+
+  function deleteSheet(sheetId) {
+    if (workspace.sheets.length <= 1) {
+      showToast(t("toastMinOneSheet"));
+      return;
+    }
+    const sheet = workspace.sheets.find((s) => s.id === sheetId);
+    if (!sheet) return;
+    const displaySheet = getDisplaySheetName(sheet.sheetName);
+    openConfirm(t("confirmDeleteSheet", { name: displaySheet }), () => {
+      pushUndo();
+      workspace.sheets = workspace.sheets.filter((s) => s.id !== sheetId);
+      if (workspace.activeSheetId === sheetId) {
+        workspace.activeSheetId = workspace.sheets[0].id;
+      }
+      syncActiveStateRef();
+      saveState();
+      render();
+      showToast(t("toastSheetDeleted", { name: displaySheet }));
+    });
+  }
+
+  function deletePerson(personId) {
+    const person = state.people.find((p) => p.id === personId);
+    if (!person) return;
+    openConfirm(t("confirmDeletePerson", { name: person.name }), () => {
+      pushUndo();
+      state.people = state.people.filter((p) => p.id !== personId);
+      const prefix = `${personId}|`;
+      Object.keys(state.records).forEach((k) => {
+        if (k.startsWith(prefix)) delete state.records[k];
+      });
+      saveState();
+      render();
+      showToast(t("toastPersonDeleted", { name: person.name }));
+    });
+  }
+
+  function handleCellTap(personId, dateIso) {
+    const tapMode = el.tapModeSelect ? el.tapModeSelect.value : "cycle";
+    const current = getStatus(personId, dateIso);
+    let nextStatus;
+    if (tapMode === "cycle") {
+      const nextIdx = (STATUS_CYCLE.indexOf(current) + 1) % STATUS_CYCLE.length;
+      nextStatus = STATUS_CYCLE[nextIdx];
+    } else {
+      nextStatus = current === tapMode ? "empty" : tapMode;
+    }
+    pushUndo();
+    setStatus(personId, dateIso, nextStatus);
+    saveState();
+    render();
+  }
+
+  function markColumn(dateIso, status) {
+    const targetPeople = getFilteredPeople();
+    if (targetPeople.length === 0) return;
+    pushUndo();
+    targetPeople.forEach((p) => setStatus(p.id, dateIso, status));
+    saveState();
+    render();
+    showToast(
+      status === "present"
+        ? t("toastMarkedPresent", { date: dateIso })
+        : t("toastMarkedAbsent", { date: dateIso })
+    );
+  }
+
+  function shiftMonth(delta) {
+    const [y, m] = state.selectedMonth.split("-").map(Number);
+    const shifted = new Date(y, m - 1 + delta, 1);
+    state.selectedMonth = toMonthString(shifted);
+    saveState();
+    render();
+  }
+
+  function shiftSingleDay(delta) {
+    const base = /^\d{4}-\d{2}-\d{2}$/.test(state.singleDate)
+      ? parseISODate(state.singleDate)
+      : new Date();
+    const shifted = new Date(base.getFullYear(), base.getMonth(), base.getDate() + delta);
+    state.singleDate = toISODate(shifted);
+    saveState();
+    render();
+  }
+
+  function addCustomDate(dateIso) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateIso)) return;
+    if (state.customDates.includes(dateIso)) {
+      showToast(t("toastDateExists"));
+      return;
+    }
+    pushUndo();
+    state.customDates.push(dateIso);
+    saveState();
+    render();
+    showToast(t("toastDateAdded", { date: dateIso }));
+  }
+
+  function addWeekFromToday() {
+    pushUndo();
+    const today = new Date();
+    let added = 0;
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+      const iso = toISODate(d);
+      if (!state.customDates.includes(iso)) {
+        state.customDates.push(iso);
+        added++;
+      }
+    }
+    saveState();
+    render();
+    showToast(added > 0 ? t("toastDaysAdded", { n: added }) : t("toastWeekExists"));
+  }
+
+  function removeDate(dateIso) {
+    pushUndo();
+    if (state.mode === "custom") {
+      state.customDates = state.customDates.filter((d) => d !== dateIso);
+    } else if (!state.excludedDates.includes(dateIso)) {
+      state.excludedDates.push(dateIso);
+    }
+    saveState();
+    render();
+    showToast(t("toastDateRemoved", { date: dateIso }));
+  }
+
+  function restoreExcludedDatesInView() {
+    const rawDates = new Set(getRawPeriodDatesInfo().dates);
+    if (rawDates.size === 0) return;
+    pushUndo();
+    state.excludedDates = state.excludedDates.filter((d) => !rawDates.has(d));
+    saveState();
+    render();
+    showToast(t("toastDatesRestored"));
+  }
+
+  // --- CSV, Excel & JSON Exports ---
+  function escapeCsv(val) {
+    const s = String(val ?? "");
+    if (/[",\r\n]/.test(s)) {
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+    return s;
+  }
+
+  function escapeHtml(val) {
+    return String(val ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function getExportFilenameBase() {
+    if (state.mode === "month") return `attendance_${state.selectedMonth}`;
+    if (state.mode === "single") return `attendance_${state.singleDate}`;
+    if (state.mode === "range") return `attendance_${state.rangeStart}_to_${state.rangeEnd}`;
+    return `attendance_custom_${getTodayISO()}`;
+  }
+
+  function buildExportMatrix() {
+    const dates = getVisibleDates();
+    const people = getFilteredPeople(dates);
+    const exportTitle = state.tableTitle.trim() || getDisplayAppTitle(state.title);
+    const periodText = el.periodSubtitle.textContent || "";
+
+    const header = [
+      "#",
+      t("colName"),
+      ...dates,
+      t("exportColPresent"),
+      t("exportColAbsent"),
+      t("exportColExcused"),
+      t("exportColRate"),
+    ];
+    if (state.enablePayments) {
+      header.push(t("colPayment"));
+    }
+
+    const dayTotals = dates.map(() => ({ p: 0, a: 0 }));
+    let totalP = 0;
+    let totalA = 0;
+    let totalE = 0;
+
+    const bodyRows = people.map((p, idx) => {
+      let pCount = 0;
+      let aCount = 0;
+      let eCount = 0;
+      const dayMarks = dates.map((d, dIdx) => {
+        const st = getStatus(p.id, d);
+        if (st === "present") {
+          pCount++;
+          dayTotals[dIdx].p++;
+        } else if (st === "absent") {
+          aCount++;
+          dayTotals[dIdx].a++;
+        } else if (st === "excused") {
+          eCount++;
+        }
+        return STATUS_META[st].symbol;
+      });
+      totalP += pCount;
+      totalA += aCount;
+      totalE += eCount;
+
+      const totalMarked = pCount + aCount + eCount;
+      const rate = totalMarked > 0 ? `${Math.round((pCount / totalMarked) * 100)}%` : "0%";
+      const rowValues = [idx + 1, p.name, ...dayMarks, pCount, aCount, eCount, rate];
+      if (state.enablePayments) {
+        rowValues.push(Math.round(pCount * state.dailyPayment * 100) / 100);
+      }
+      return rowValues;
+    });
+
+    const totalMarkedAll = totalP + totalA + totalE;
+    const overallRate = totalMarkedAll > 0 ? `${Math.round((totalP / totalMarkedAll) * 100)}%` : "0%";
+    const footerRow = [
+      "",
+      t("exportTotalRow", { n: people.length }),
+      ...dayTotals.map((dayT) => `✓${dayT.p} / ✗${dayT.a}`),
+      totalP,
+      totalA,
+      totalE,
+      overallRate,
+    ];
+    if (state.enablePayments) {
+      footerRow.push(Math.round(totalP * state.dailyPayment * 100) / 100);
+    }
+
+    return { dates, people, exportTitle, periodText, header, bodyRows, footerRow };
+  }
+
+  function exportCSV() {
+    const { dates, people, exportTitle, periodText, header, bodyRows, footerRow } = buildExportMatrix();
+    if (people.length === 0 || dates.length === 0) {
+      showToast(t("toastNoExportData"));
+      return;
+    }
+
+    const rows = [
+      [exportTitle].map(escapeCsv).join(","),
+      [periodText].map(escapeCsv).join(","),
+      "",
+      header.map(escapeCsv).join(","),
+      ...bodyRows.map((r) => r.map(escapeCsv).join(",")),
+      footerRow.map(escapeCsv).join(","),
+    ];
+
+    const bom = "\uFEFF";
+    const blob = new Blob([bom + rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    downloadBlob(blob, `${getExportFilenameBase()}.csv`);
+    showToast(t("toastCsvExported"));
+  }
+
+  function exportExcel() {
+    const { dates, people, exportTitle, periodText, header, bodyRows, footerRow } = buildExportMatrix();
+    if (people.length === 0 || dates.length === 0) {
+      showToast(t("toastNoExportData"));
+      return;
+    }
+
+    const lang = getLang();
+    const dir = lang === "en" ? "ltr" : "rtl";
+    const nameAlign = lang === "en" ? "left" : "right";
+    const colSpan = header.length;
+    const headerCells = header
+      .map((h) => `<th style="background:#f1f5f9;color:#0f172a;font-weight:bold;border:1px solid #cbd5e1;padding:6px;">${escapeHtml(h)}</th>`)
+      .join("");
+
+    const dataRowsHtml = bodyRows
+      .map((row) => {
+        const tds = row
+          .map((cell, cIdx) => {
+            const val = String(cell ?? "");
+            let style = "border:1px solid #cbd5e1;padding:5px;text-align:center;";
+            if (cIdx === 1) {
+              style = `border:1px solid #cbd5e1;padding:5px 8px;text-align:${nameAlign};font-weight:bold;`;
+            } else if (cIdx >= 2 && cIdx < 2 + dates.length) {
+              if (val === "✓") style += "background:#dcfce7;color:#15803d;font-weight:bold;";
+              else if (val === "✗") style += "background:#fee2e2;color:#b91c1c;font-weight:bold;";
+              else if (val === "!") style += "background:#fef3c7;color:#b45309;font-weight:bold;";
+              else style += "color:#94a3b8;";
+            }
+            return `<td style="${style}">${escapeHtml(val)}</td>`;
+          })
+          .join("");
+        return `<tr>${tds}</tr>`;
+      })
+      .join("");
+
+    const footerCells = footerRow
+      .map((cell, cIdx) => {
+        const align = cIdx === 1 ? nameAlign : "center";
+        return `<td style="background:#f8fafc;font-weight:bold;border:1px solid #94a3b8;padding:6px;text-align:${align};">${escapeHtml(cell)}</td>`;
+      })
+      .join("");
+
+    const htmlDoc = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" dir="${dir}" lang="${lang}">
+<head>
+<meta charset="UTF-8" />
+<style>
+  body { font-family: Tahoma, Arial, sans-serif; direction: ${dir}; }
+  table { border-collapse: collapse; direction: ${dir}; }
+</style>
+</head>
+<body>
+  <table>
+    <thead>
+      <tr><th colspan="${colSpan}" style="background:#eff6ff;color:#0f172a;font-size:15pt;font-weight:bold;border:1px solid #94a3b8;padding:10px;text-align:center;">${escapeHtml(exportTitle)}</th></tr>
+      <tr><td colspan="${colSpan}" style="background:#ffffff;color:#475569;font-size:10pt;border:1px solid #cbd5e1;padding:6px;text-align:center;">${escapeHtml(periodText)}</td></tr>
+      <tr>${headerCells}</tr>
+    </thead>
+    <tbody>${dataRowsHtml}</tbody>
+    <tfoot><tr>${footerCells}</tr></tfoot>
+  </table>
+</body>
+</html>`;
+
+    const bom = "\uFEFF";
+    const blob = new Blob([bom + htmlDoc], { type: "application/vnd.ms-excel;charset=utf-8;" });
+    downloadBlob(blob, `${getExportFilenameBase()}.xls`);
+    showToast(t("toastExcelExported"));
+  }
+
+  // --- Offline Excel (.xlsx / .xls / .csv) Importer ---
+  let pendingExcelImport = null;
+
+  function normalizeImportedDate(val) {
+    if (val === null || val === undefined) return null;
+    if (typeof val === "number" && val >= 30000 && val <= 80000) {
+      const utcMs = Date.UTC(1899, 11, 30) + Math.round(val) * 86400000;
+      const d = new Date(utcMs);
+      return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+    }
+    const s = String(val).trim();
+    if (!s) return null;
+    if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}$/.test(s)) {
+      const [y, m, d] = s.split(/[-/]/).map(Number);
+      if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+        return `${y}-${pad2(m)}-${pad2(d)}`;
+      }
+    }
+    if (/^\d{1,2}[-/]\d{1,2}[-/]\d{4}$/.test(s)) {
+      const [d, m, y] = s.split(/[-/]/).map(Number);
+      if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+        return `${y}-${pad2(m)}-${pad2(d)}`;
+      }
+    }
+    if (/^\d{1,2}[-/]\d{1,2}$/.test(s)) {
+      const [d, m] = s.split(/[-/]/).map(Number);
+      const y = new Date().getFullYear();
+      if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+        return `${y}-${pad2(m)}-${pad2(d)}`;
+      }
+    }
+    return null;
+  }
+
+  function parseImportedStatus(val) {
+    const s = String(val ?? "").trim().toLowerCase();
+    if (!s || s === "-" || s === "—" || s === "·") return null;
+    if (["✓", "✔", "√", "حاضر", "ح", "p", "present", "yes", "نعم", "1", "true"].includes(s)) {
+      return "present";
+    }
+    if (["✗", "✘", "×", "x", "غائب", "غ", "a", "absent", "no", "لا", "0", "false"].includes(s)) {
+      return "absent";
+    }
+    if (["!", "بعذر", "عذر", "مستأذن", "م", "ع", "e", "excused"].includes(s)) {
+      return "excused";
+    }
+    return null;
+  }
+
+  function decodeTextBuffer(buffer) {
+    const utf8 = new TextDecoder("utf-8").decode(buffer).replace(/^\uFEFF/, "");
+    if (utf8.includes("\uFFFD")) {
+      try {
+        return new TextDecoder("windows-1256").decode(buffer);
+      } catch {
+        return utf8;
+      }
+    }
+    return utf8;
+  }
+
+  function parseDelimitedText(text) {
+    const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+    const sample = lines.slice(0, 5).join("\n");
+    const counts = {
+      "\t": (sample.match(/\t/g) || []).length,
+      ";": (sample.match(/;/g) || []).length,
+      ",": (sample.match(/,/g) || []).length,
+    };
+    let delim = ",";
+    if (counts["\t"] > counts[delim]) delim = "\t";
+    if (counts[";"] > counts[delim]) delim = ";";
+
+    const rows = [];
+    let row = [];
+    let field = "";
+    let inQuotes = false;
+
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') {
+            field += '"';
+            i++;
+          } else {
+            inQuotes = false;
+          }
+        } else {
+          field += ch;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === delim) {
+        row.push(field.trim());
+        field = "";
+      } else if (ch === "\r" || ch === "\n") {
+        if (ch === "\r" && text[i + 1] === "\n") i++;
+        row.push(field.trim());
+        rows.push(row);
+        row = [];
+        field = "";
+      } else {
+        field += ch;
+      }
+    }
+    if (field.length > 0 || row.length > 0) {
+      row.push(field.trim());
+      rows.push(row);
+    }
+    return rows;
+  }
+
+  function parseHtmlOrXmlExcelSheets(text) {
+    if (/<Worksheet[\s>]/i.test(text) && /<Row[\s>]/i.test(text)) {
+      const xml = new DOMParser().parseFromString(text, "text/xml");
+      const worksheets = Array.from(xml.getElementsByTagName("Worksheet"));
+      const list = worksheets.length > 0 ? worksheets : [xml];
+      return list.map((ws, idx) => {
+        const wsName =
+          (ws.getAttribute && (ws.getAttribute("ss:Name") || ws.getAttribute("Name"))) ||
+          `ورقة ${idx + 1}`;
+        const rowNodes = Array.from(ws.getElementsByTagName("Row"));
+        const rows = rowNodes.map((rNode) => {
+          const out = [];
+          let colIdx = 0;
+          Array.from(rNode.getElementsByTagName("Cell")).forEach((cell) => {
+            const idxAttr = cell.getAttribute("ss:Index") || cell.getAttribute("Index");
+            if (idxAttr) colIdx = Math.max(0, Number(idxAttr) - 1);
+            const dataNode = cell.getElementsByTagName("Data")[0];
+            out[colIdx] = dataNode ? dataNode.textContent.trim() : "";
+            colIdx++;
+          });
+          return out;
+        });
+        return { sheetName: wsName, rows };
+      });
+    }
+
+    const doc = new DOMParser().parseFromString(text, "text/html");
+    const tables = Array.from(doc.querySelectorAll("table"));
+    if (tables.length > 0) {
+      return tables.map((tbl, idx) => {
+        const trs = Array.from(tbl.querySelectorAll("tr"));
+        const rows = trs.map((tr) =>
+          Array.from(tr.children)
+            .filter((cell) => cell.tagName === "TD" || cell.tagName === "TH")
+            .map((cell) => cell.textContent.trim())
+        );
+        return { sheetName: `جدول ${idx + 1}`, rows };
+      });
+    }
+
+    const trs = Array.from(doc.querySelectorAll("tr"));
+    const rows = trs.map((tr) =>
+      Array.from(tr.children)
+        .filter((cell) => cell.tagName === "TD" || cell.tagName === "TH")
+        .map((cell) => cell.textContent.trim())
+    );
+    return [{ sheetName: "جدول 1", rows }];
+  }
+
+  function colLettersToIndex(ref) {
+    const letters = (ref || "").replace(/\d+/g, "").toUpperCase();
+    let idx = 0;
+    for (let i = 0; i < letters.length; i++) {
+      idx = idx * 26 + (letters.charCodeAt(i) - 64);
+    }
+    return Math.max(0, idx - 1);
+  }
+
+  async function readZipEntryText(bytes, entry) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const nameLen = view.getUint16(entry.localOffset + 26, true);
+    const extraLen = view.getUint16(entry.localOffset + 28, true);
+    const dataStart = entry.localOffset + 30 + nameLen + extraLen;
+    const chunk = bytes.subarray(dataStart, dataStart + entry.compSize);
+
+    if (entry.method === 0) {
+      return new TextDecoder("utf-8").decode(chunk);
+    }
+    if (entry.method === 8) {
+      if (typeof DecompressionStream !== "function") {
+        throw new Error("NO_DEFLATE");
+      }
+      const stream = new Blob([chunk]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      return await new Response(stream).text();
+    }
+    throw new Error("UNSUPPORTED_ZIP_METHOD");
+  }
+
+  function parseXlsxSheetXml(sheetXml, sharedStrings) {
+    const sheetDoc = new DOMParser().parseFromString(sheetXml, "text/xml");
+    const rowNodes = Array.from(sheetDoc.getElementsByTagName("row"));
+
+    return rowNodes.map((rowNode) => {
+      const out = [];
+      let fallbackCol = 0;
+      Array.from(rowNode.getElementsByTagName("c")).forEach((c) => {
+        const ref = c.getAttribute("r");
+        const colIdx = ref ? colLettersToIndex(ref) : fallbackCol;
+        fallbackCol = colIdx + 1;
+
+        const type = c.getAttribute("t");
+        let val = "";
+        if (type === "s") {
+          const vNode = c.getElementsByTagName("v")[0];
+          const sIdx = vNode ? Number(vNode.textContent) : -1;
+          val = sIdx >= 0 && sIdx < sharedStrings.length ? sharedStrings[sIdx] : "";
+        } else if (type === "inlineStr") {
+          const isNode = c.getElementsByTagName("is")[0];
+          val = isNode ? isNode.textContent : "";
+        } else {
+          const vNode = c.getElementsByTagName("v")[0];
+          val = vNode ? vNode.textContent : "";
+          if (type !== "str" && type !== "b" && val !== "" && !Number.isNaN(Number(val))) {
+            const num = Number(val);
+            if (num >= 30000 && num <= 80000 && Number.isInteger(num)) {
+              val = num;
+            }
+          }
+        }
+        out[colIdx] = typeof val === "string" ? val.trim() : val;
+      });
+      return out;
+    });
+  }
+
+  async function readXlsxSheets(buffer) {
+    const bytes = new Uint8Array(buffer);
+    const view = new DataView(buffer);
+    let eocdOffset = -1;
+    const minOffset = Math.max(0, bytes.length - 65557);
+    for (let i = bytes.length - 22; i >= minOffset; i--) {
+      if (view.getUint32(i, true) === 0x06054b50) {
+        eocdOffset = i;
+        break;
+      }
+    }
+    if (eocdOffset === -1) throw new Error("INVALID_XLSX");
+
+    const cdOffset = view.getUint32(eocdOffset + 16, true);
+    const cdCount = view.getUint16(eocdOffset + 10, true);
+    const entries = {};
+    let pos = cdOffset;
+
+    for (let i = 0; i < cdCount && pos + 46 <= bytes.length; i++) {
+      if (view.getUint32(pos, true) !== 0x02014b50) break;
+      const method = view.getUint16(pos + 10, true);
+      const compSize = view.getUint32(pos + 20, true);
+      const nameLen = view.getUint16(pos + 28, true);
+      const extraLen = view.getUint16(pos + 30, true);
+      const commentLen = view.getUint16(pos + 32, true);
+      const localOffset = view.getUint32(pos + 42, true);
+      const name = new TextDecoder("utf-8").decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
+      entries[name] = { name, method, compSize, localOffset };
+      pos += 46 + nameLen + extraLen + commentLen;
+    }
+
+    const sharedStrings = [];
+    if (entries["xl/sharedStrings.xml"]) {
+      const ssXml = await readZipEntryText(bytes, entries["xl/sharedStrings.xml"]);
+      const ssDoc = new DOMParser().parseFromString(ssXml, "text/xml");
+      Array.from(ssDoc.getElementsByTagName("si")).forEach((si) => {
+        const text = Array.from(si.getElementsByTagName("t"))
+          .map((t) => t.textContent)
+          .join("");
+        sharedStrings.push(text);
+      });
+    }
+
+    // Resolve worksheet paths & names from workbook.xml + workbook.xml.rels
+    const relMap = {};
+    if (entries["xl/_rels/workbook.xml.rels"]) {
+      const relsXml = await readZipEntryText(bytes, entries["xl/_rels/workbook.xml.rels"]);
+      const relsDoc = new DOMParser().parseFromString(relsXml, "text/xml");
+      Array.from(relsDoc.getElementsByTagName("Relationship")).forEach((rel) => {
+        const id = rel.getAttribute("Id");
+        const target = rel.getAttribute("Target") || "";
+        if (id && target) {
+          const cleanTarget = target.replace(/^\/+/, "").startsWith("xl/")
+            ? target.replace(/^\/+/, "")
+            : `xl/${target.replace(/^\.?\//, "")}`;
+          relMap[id] = cleanTarget;
+        }
+      });
+    }
+
+    const sheetTargets = [];
+    if (entries["xl/workbook.xml"]) {
+      const wbXml = await readZipEntryText(bytes, entries["xl/workbook.xml"]);
+      const wbDoc = new DOMParser().parseFromString(wbXml, "text/xml");
+      Array.from(wbDoc.getElementsByTagName("sheet")).forEach((sNode, idx) => {
+        const sName = sNode.getAttribute("name") || `ورقة ${idx + 1}`;
+        const rId =
+          sNode.getAttribute("r:id") ||
+          sNode.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+        const path = (rId && relMap[rId]) || `xl/worksheets/sheet${idx + 1}.xml`;
+        if (entries[path]) {
+          sheetTargets.push({ sheetName: sName, path });
+        }
+      });
+    }
+
+    if (sheetTargets.length === 0) {
+      Object.keys(entries)
+        .filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(n))
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+        .forEach((path, idx) => {
+          sheetTargets.push({ sheetName: `ورقة ${idx + 1}`, path });
+        });
+    }
+
+    if (sheetTargets.length === 0) throw new Error("NO_SHEET_FOUND");
+
+    const results = [];
+    for (const target of sheetTargets) {
+      const sheetXml = await readZipEntryText(bytes, entries[target.path]);
+      const rows = parseXlsxSheetXml(sheetXml, sharedStrings);
+      results.push({ sheetName: target.sheetName, rows });
+    }
+    return results;
+  }
+
+  function interpretImportedRows(rawRows) {
+    const rows = rawRows
+      .map((r) => (Array.isArray(r) ? r.map((v) => (v === undefined || v === null ? "" : v)) : []))
+      .filter((r) => r.some((cell) => String(cell).trim() !== ""));
+
+    if (rows.length === 0) {
+      return { error: "الملف فارغ ولا يحتوي على بيانات." };
+    }
+
+    const nameHeaderKeywords = new Set([
+      "الاسم",
+      "اسم",
+      "الاسماء",
+      "الأسماء",
+      "الاسم الكامل",
+      "name",
+      "full name",
+      "student",
+      "employee",
+    ]);
+
+    const ignoreHeaderKeywords = [
+      "حاضر",
+      "غائب",
+      "بعذر",
+      "نسبة",
+      "إجمالي",
+      "اجمالي",
+      "الدفعات",
+      "total",
+      "rate",
+      "present",
+      "absent",
+      "excused",
+    ];
+
+    let headerRowIdx = -1;
+    let nameColIdx = -1;
+    let dateCols = [];
+
+    const scanLimit = Math.min(10, rows.length);
+    for (let r = 0; r < scanLimit; r++) {
+      const row = rows[r];
+      let candidateNameCol = -1;
+      const candidateDates = [];
+
+      row.forEach((cell, cIdx) => {
+        const txt = String(cell).trim();
+        const lower = txt.toLowerCase();
+        if (candidateNameCol === -1 && nameHeaderKeywords.has(lower)) {
+          candidateNameCol = cIdx;
+          return;
+        }
+        if (ignoreHeaderKeywords.some((kw) => lower.includes(kw))) return;
+        const iso = normalizeImportedDate(cell);
+        if (iso) {
+          candidateDates.push({ colIdx: cIdx, dateIso: iso });
+        }
+      });
+
+      if (candidateNameCol !== -1 || candidateDates.length >= 2) {
+        headerRowIdx = r;
+        nameColIdx = candidateNameCol;
+        dateCols = candidateDates;
+        break;
+      }
+    }
+
+    let detectedTitle = "";
+    if (headerRowIdx > 0) {
+      for (let r = 0; r < headerRowIdx; r++) {
+        const nonEmpty = rows[r].map((c) => String(c).trim()).filter(Boolean);
+        if (nonEmpty.length === 1) {
+          const candidate = nonEmpty[0];
+          if (!/^(الشهر|الفترة|التاريخ|تواريخ مخصصة)/.test(candidate)) {
+            detectedTitle = candidate;
+            break;
+          }
+        }
+      }
+    }
+
+    // Fallback when importing a plain list of names with no header row
+    const startRow = headerRowIdx >= 0 ? headerRowIdx + 1 : 0;
+    if (nameColIdx === -1) {
+      const sampleRow = rows[startRow] || rows[0];
+      const firstVal = String(sampleRow[0] ?? "").trim();
+      if (/^\d+$/.test(firstVal) && sampleRow.length > 1 && String(sampleRow[1] ?? "").trim()) {
+        nameColIdx = 1;
+      } else {
+        nameColIdx = 0;
+      }
+    }
+
+    const importedPeople = [];
+    const importedRecords = {}; // `${nameKey}|${dateIso}` -> status
+    const seenNames = new Set();
+
+    for (let r = startRow; r < rows.length; r++) {
+      const row = rows[r];
+      const rawName = String(row[nameColIdx] ?? "").trim();
+      if (!rawName) continue;
+      if (/^(الإجمالي|اجمالي|المجموع|total)/i.test(rawName)) continue;
+      if (nameHeaderKeywords.has(rawName.toLowerCase())) continue;
+
+      const nameKey = rawName.toLowerCase();
+      if (!seenNames.has(nameKey)) {
+        seenNames.add(nameKey);
+        importedPeople.push(rawName);
+      }
+
+      dateCols.forEach(({ colIdx, dateIso }) => {
+        const st = parseImportedStatus(row[colIdx]);
+        if (st) {
+          importedRecords[`${nameKey}|${dateIso}`] = st;
+        }
+      });
+    }
+
+    if (importedPeople.length === 0) {
+      return { error: "لم يتم العثور على أسماء صالحة داخل الملف." };
+    }
+
+    return {
+      detectedTitle,
+      people: importedPeople,
+      dates: dateCols.map((d) => d.dateIso),
+      recordsByName: importedRecords,
+      marksCount: Object.keys(importedRecords).length,
+    };
+  }
+
+  async function parseExcelOrCsvFiles(files) {
+    const tables = [];
+    const multiFiles = files.length > 1;
+
+    for (const file of files) {
+      const lowerName = file.name.toLowerCase();
+      const baseName = file.name.replace(/\.[^.]+$/, "");
+      const buffer = await file.arrayBuffer();
+
+      let rawSheets = [];
+      if (lowerName.endsWith(".xlsx")) {
+        rawSheets = await readXlsxSheets(buffer);
+      } else {
+        const text = decodeTextBuffer(buffer);
+        if (/<html|<table|<tr|<Workbook|<Row/i.test(text)) {
+          rawSheets = parseHtmlOrXmlExcelSheets(text);
+        } else {
+          rawSheets = [{ sheetName: baseName, rows: parseDelimitedText(text) }];
+        }
+      }
+
+      const validFromFile = [];
+      rawSheets.forEach((rawSheet) => {
+        const interpreted = interpretImportedRows(rawSheet.rows);
+        if (!interpreted.error) {
+          const defaultName =
+            interpreted.detectedTitle ||
+            (rawSheets.length > 1
+              ? multiFiles
+                ? `${baseName} - ${rawSheet.sheetName}`
+                : rawSheet.sheetName
+              : baseName);
+          validFromFile.push({
+            ...interpreted,
+            suggestedName: defaultName,
+          });
+        }
+      });
+
+      if (validFromFile.length === 0 && files.length === 1) {
+        return { error: "لم يتم العثور على أسماء صالحة داخل الملف." };
+      }
+      tables.push(...validFromFile);
+    }
+
+    if (tables.length === 0) {
+      return { error: t("importNoValidTables") };
+    }
+
+    return { tables };
+  }
+
+  function populateSheetFromImport(targetSheet, data) {
+    if (data.detectedTitle) {
+      targetSheet.tableTitle = data.detectedTitle;
+    } else if (data.suggestedName && !targetSheet.tableTitle) {
+      targetSheet.tableTitle = data.suggestedName;
+    }
+
+    if (data.dates.length > 0) {
+      targetSheet.customDates = [...new Set(data.dates)];
+      targetSheet.mode = "custom";
+    }
+
+    const nameToPerson = new Map();
+    targetSheet.people.forEach((p) => {
+      nameToPerson.set(p.name.trim().toLowerCase(), p);
+    });
+
+    let addedPeople = 0;
+    data.people.forEach((name) => {
+      const key = name.trim().toLowerCase();
+      if (!nameToPerson.has(key)) {
+        const newPerson = { id: createId(), name: name.trim() };
+        targetSheet.people.push(newPerson);
+        nameToPerson.set(key, newPerson);
+        addedPeople++;
+      }
+    });
+
+    Object.entries(data.recordsByName).forEach(([composite, status]) => {
+      const sepIdx = composite.lastIndexOf("|");
+      const nameKey = composite.slice(0, sepIdx);
+      const dateIso = composite.slice(sepIdx + 1);
+      const person = nameToPerson.get(nameKey);
+      if (person) {
+        targetSheet.records[recordKey(person.id, dateIso)] = status;
+      }
+    });
+
+    return addedPeople;
+  }
+
+  function applyImportedExcelTables(tables, importMode) {
+    if (!Array.isArray(tables) || tables.length === 0) return;
+    pushUndo();
+
+    if (importMode === "separate") {
+      let firstCreatedId = null;
+      tables.forEach((data) => {
+        const sheetName = data.suggestedName || `جدول ${workspace.sheets.length + 1}`;
+        const newSheet = createEmptySheetState(sheetName);
+        populateSheetFromImport(newSheet, data);
+        workspace.sheets.push(newSheet);
+        if (!firstCreatedId) firstCreatedId = newSheet.id;
+      });
+      if (firstCreatedId) {
+        workspace.activeSheetId = firstCreatedId;
+        syncActiveStateRef();
+      }
+      saveState();
+      render();
+      showToast(t("toastImportedSeparate", { n: tables.length }));
+      return;
+    }
+
+    if (importMode === "replace") {
+      const first = tables[0];
+      state.people = [];
+      state.records = {};
+      if (first.detectedTitle) state.tableTitle = first.detectedTitle;
+      populateSheetFromImport(state, first);
+      for (let i = 1; i < tables.length; i++) {
+        const data = tables[i];
+        const newSheet = createEmptySheetState(
+          data.suggestedName || `جدول ${workspace.sheets.length + 1}`
+        );
+        populateSheetFromImport(newSheet, data);
+        workspace.sheets.push(newSheet);
+      }
+      saveState();
+      render();
+      showToast(
+        tables.length > 1
+          ? t("toastImportedReplaceMulti", { n: tables.length - 1 })
+          : t("toastImportedReplaceSingle", { n: first.people.length })
+      );
+      return;
+    }
+
+    // Merge all imported tables into active sheet
+    let totalAdded = 0;
+    tables.forEach((data) => {
+      if (data.dates.length > 0 && state.mode === "custom") {
+        data.dates.forEach((d) => {
+          if (!state.customDates.includes(d)) state.customDates.push(d);
+        });
+      }
+      const existingTitle = state.tableTitle;
+      const existingMode = state.mode;
+      const existingCustom = [...state.customDates];
+      totalAdded += populateSheetFromImport(state, {
+        ...data,
+        detectedTitle: existingTitle.trim() ? "" : data.detectedTitle,
+        dates: state.mode === "custom" ? [...new Set([...existingCustom, ...data.dates])] : [],
+      });
+      if (existingMode !== "custom") {
+        state.mode = existingMode;
+      }
+    });
+
+    saveState();
+    render();
+    showToast(t("toastImportedMerge", { n: tables.length, added: totalAdded }));
+  }
+
+  function exportJSON() {
+    const blob = new Blob([JSON.stringify(workspace, null, 2)], { type: "application/json" });
+    downloadBlob(blob, `attendance_backup_${getTodayISO()}.json`);
+    showToast(t("toastBackupExported"));
+  }
+
+  function triggerPrint() {
+    if (window.AndroidBridge && typeof window.AndroidBridge.printPage === "function") {
+      window.AndroidBridge.printPage();
+    } else {
+      window.print();
+    }
+  }
+
+  function downloadBlob(blob, filename) {
+    if (window.AndroidBridge && typeof window.AndroidBridge.saveBase64File === "function") {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result || "");
+        const commaIdx = dataUrl.indexOf(",");
+        const base64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+        window.AndroidBridge.saveBase64File(base64, filename, blob.type || "application/octet-stream");
+      };
+      reader.readAsDataURL(blob);
+      return;
+    }
+    try {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const a = document.createElement("a");
+        a.href = String(reader.result);
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      };
+      reader.readAsDataURL(blob);
+    }
+  }
+
+  // --- Modals & Context Menu ---
+  function openModal(modalEl) {
+    modalEl.classList.remove("hidden");
+  }
+
+  function closeModal(modalEl) {
+    modalEl.classList.add("hidden");
+  }
+
+  function showContextMenu(x, y, personId, dateIso) {
+    contextTarget = { personId, dateIso };
+    const menu = el.cellContextMenu;
+    menu.classList.remove("hidden");
+
+    const rect = menu.getBoundingClientRect();
+    const clampedX = Math.min(x, window.innerWidth - rect.width - 8);
+    const clampedY = Math.min(y, window.innerHeight - rect.height - 8);
+    menu.style.left = `${Math.max(8, clampedX)}px`;
+    menu.style.top = `${Math.max(8, clampedY)}px`;
+  }
+
+  function hideContextMenu() {
+    el.cellContextMenu.classList.add("hidden");
+    contextTarget = null;
+  }
+
+  function showToast(message) {
+    el.toast.textContent = message;
+    el.toast.classList.remove("hidden");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      el.toast.classList.add("hidden");
+    }, 2600);
+  }
+
+  // --- Event Listeners ---
+  el.addPersonForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (addPerson(el.personNameInput.value)) {
+      el.personNameInput.value = "";
+      el.personNameInput.focus();
+      showToast(t("toastAddedPerson"));
+    }
+  });
+
+  el.bulkAddBtn.addEventListener("click", () => {
+    el.bulkNamesTextarea.value = "";
+    openModal(el.bulkAddModal);
+    el.bulkNamesTextarea.focus();
+  });
+
+  el.confirmBulkAddBtn.addEventListener("click", () => {
+    const count = addBulkNames(el.bulkNamesTextarea.value);
+    if (count > 0) {
+      closeModal(el.bulkAddModal);
+      showToast(t("toastAddedBulk", { n: count }));
+    } else {
+      showToast(t("toastEnterOneName"));
+    }
+  });
+
+  el.modeMonthBtn.addEventListener("click", () => {
+    if (state.mode === "month") return;
+    state.mode = "month";
+    saveState();
+    render();
+  });
+
+  el.modeSingleBtn.addEventListener("click", () => {
+    if (state.mode === "single") return;
+    state.mode = "single";
+    saveState();
+    render();
+  });
+
+  el.modeRangeBtn.addEventListener("click", () => {
+    if (state.mode === "range") return;
+    state.mode = "range";
+    saveState();
+    render();
+  });
+
+  el.modeCustomBtn.addEventListener("click", () => {
+    if (state.mode === "custom") return;
+    state.mode = "custom";
+    saveState();
+    render();
+  });
+
+  el.prevSingleDayBtn.addEventListener("click", () => shiftSingleDay(-1));
+  el.nextSingleDayBtn.addEventListener("click", () => shiftSingleDay(1));
+  el.todaySingleDayBtn.addEventListener("click", () => {
+    state.singleDate = getTodayISO();
+    saveState();
+    render();
+  });
+  el.singleDateInput.addEventListener("change", () => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(el.singleDateInput.value)) {
+      state.singleDate = el.singleDateInput.value;
+      saveState();
+      render();
+    }
+  });
+
+  el.rangeStartInput.addEventListener("change", () => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(el.rangeStartInput.value)) {
+      state.rangeStart = el.rangeStartInput.value;
+      saveState();
+      render();
+    }
+  });
+
+  el.rangeEndInput.addEventListener("change", () => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(el.rangeEndInput.value)) {
+      state.rangeEnd = el.rangeEndInput.value;
+      saveState();
+      render();
+    }
+  });
+
+  el.prevMonthBtn.addEventListener("click", () => shiftMonth(-1));
+  el.nextMonthBtn.addEventListener("click", () => shiftMonth(1));
+
+  el.monthPicker.addEventListener("change", () => {
+    if (/^\d{4}-\d{2}$/.test(el.monthPicker.value)) {
+      state.selectedMonth = el.monthPicker.value;
+      saveState();
+      render();
+    }
+  });
+
+  function closeMobileSidebar() {
+    document.body.classList.remove("sidebar-open");
+    el.sidebarBackdrop.classList.add("hidden");
+  }
+
+  function toggleSidebar() {
+    if (window.innerWidth <= 900) {
+      const willOpen = !document.body.classList.contains("sidebar-open");
+      document.body.classList.toggle("sidebar-open", willOpen);
+      el.sidebarBackdrop.classList.toggle("hidden", !willOpen);
+    } else {
+      document.body.classList.toggle("sidebar-collapsed");
+    }
+  }
+
+  el.hideWeekendsToggle.addEventListener("change", () => {
+    state.hideWeekends = el.hideWeekendsToggle.checked;
+    saveState();
+    render();
+  });
+
+  el.weekendDaysControl.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-dow]");
+    if (!btn) return;
+    const dow = Number(btn.dataset.dow);
+    if (!Number.isInteger(dow) || dow < 0 || dow > 6) return;
+    pushUndo();
+    if (state.weekendDays.includes(dow)) {
+      state.weekendDays = state.weekendDays.filter((d) => d !== dow);
+    } else {
+      state.weekendDays.push(dow);
+    }
+    saveState();
+    render();
+  });
+
+  el.toggleSidebarBtn.addEventListener("click", toggleSidebar);
+  el.closeSidebarBtn.addEventListener("click", closeMobileSidebar);
+  el.sidebarBackdrop.addEventListener("click", closeMobileSidebar);
+
+  el.customDateInput.value = getTodayISO();
+
+  el.addCustomDateBtn.addEventListener("click", () => {
+    addCustomDate(el.customDateInput.value);
+  });
+
+  el.addWeekDatesBtn.addEventListener("click", addWeekFromToday);
+  el.restoreExcludedDatesBtn.addEventListener("click", restoreExcludedDatesInView);
+
+  el.searchInput.addEventListener("input", () => {
+    searchQuery = el.searchInput.value;
+    render();
+  });
+
+  el.statusFilterGroup.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-filter]");
+    if (!btn) return;
+    const nextFilter = btn.dataset.filter;
+    if (nextFilter === state.statusFilter) return;
+    state.statusFilter = nextFilter;
+    saveState();
+    render();
+  });
+
+  el.tableTitleInput.addEventListener("input", () => {
+    state.tableTitle = el.tableTitleInput.value;
+    saveState();
+    applyPrintAndTableStyles(getVisibleDates());
+  });
+
+  el.tableFontSizeSelect.addEventListener("change", () => {
+    const size = Number(el.tableFontSizeSelect.value);
+    if (Number.isFinite(size) && size >= 10 && size <= 24) {
+      state.tableFontSize = size;
+      saveState();
+      applyPrintAndTableStyles(getVisibleDates());
+    }
+  });
+
+  el.enablePaymentsToggle.addEventListener("change", () => {
+    state.enablePayments = el.enablePaymentsToggle.checked;
+    saveState();
+    render();
+    if (state.enablePayments) {
+      el.dailyPaymentInput.focus();
+    }
+  });
+
+  el.dailyPaymentInput.addEventListener("input", () => {
+    const raw = el.dailyPaymentInput.value.trim();
+    const num = raw === "" ? 0 : Number(raw);
+    if (Number.isFinite(num) && num >= 0) {
+      state.dailyPayment = num;
+      saveState();
+      render();
+    }
+  });
+
+  el.addSheetBtn.addEventListener("click", addNewSheet);
+
+  el.sheetsTabs.addEventListener("click", (e) => {
+    const actionBtn = e.target.closest("[data-sheet-action]");
+    if (actionBtn) {
+      e.stopPropagation();
+      const { sheetAction, sheetId } = actionBtn.dataset;
+      if (sheetAction === "rename") renameSheet(sheetId);
+      else if (sheetAction === "delete") deleteSheet(sheetId);
+      return;
+    }
+    const tab = e.target.closest(".sheet-tab[data-sheet-id]");
+    if (tab) {
+      selectSheet(tab.dataset.sheetId);
+      if (window.innerWidth <= 900) closeMobileSidebar();
+    }
+  });
+
+  el.sheetsTabs.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      const tab = e.target.closest(".sheet-tab[data-sheet-id]");
+      if (tab && !e.target.closest("[data-sheet-action]")) {
+        e.preventDefault();
+        selectSheet(tab.dataset.sheetId);
+      }
+    }
+  });
+
+  el.langToggleBtn.addEventListener("click", () => {
+    workspace.lang = getLang() === "en" ? "ar" : "en";
+    saveState();
+    render();
+  });
+
+  el.undoBtn.addEventListener("click", undo);
+  el.exportExcelBtn.addEventListener("click", exportExcel);
+  el.exportCsvBtn.addEventListener("click", exportCSV);
+  el.printBtn.addEventListener("click", triggerPrint);
+
+  el.importExcelBtn.addEventListener("click", () => {
+    pendingExcelImport = null;
+    el.importExcelFileInput.value = "";
+    el.importPreviewBox.classList.add("hidden");
+    el.importPreviewBox.classList.remove("is-error");
+    el.importPreviewBox.textContent = "";
+    el.confirmImportExcelBtn.disabled = true;
+    openModal(el.importExcelModal);
+  });
+
+  el.importExcelFileInput.addEventListener("change", async (e) => {
+    const files = Array.from(e.target.files || []);
+    pendingExcelImport = null;
+    el.confirmImportExcelBtn.disabled = true;
+    if (files.length === 0) {
+      el.importPreviewBox.classList.add("hidden");
+      return;
+    }
+
+    try {
+      const result = await parseExcelOrCsvFiles(files);
+      if (result.error) {
+        el.importPreviewBox.textContent = result.error;
+        el.importPreviewBox.classList.remove("hidden");
+        el.importPreviewBox.classList.add("is-error");
+        return;
+      }
+
+      pendingExcelImport = result.tables;
+      el.importPreviewBox.classList.remove("hidden", "is-error");
+      const summaryLines = result.tables.map(
+        (tbl, idx) =>
+          t("importSummaryLine", { i: idx + 1, name: tbl.suggestedName, p: tbl.people.length }) +
+          (tbl.dates.length > 0 ? t("importSummaryDates", { d: tbl.dates.length }) : "") +
+          (tbl.marksCount > 0 ? t("importSummaryMarks", { m: tbl.marksCount }) : "")
+      );
+      el.importPreviewBox.innerHTML =
+        `<strong>${escapeHtml(t("importReadSummaryHeader", { n: result.tables.length }))}</strong><br>` +
+        summaryLines.map((line) => escapeHtml(line)).join("<br>");
+      el.confirmImportExcelBtn.disabled = false;
+    } catch (err) {
+      const msg =
+        err && err.message === "NO_DEFLATE" ? t("importNoDeflate") : t("importReadError");
+      el.importPreviewBox.textContent = msg;
+      el.importPreviewBox.classList.remove("hidden");
+      el.importPreviewBox.classList.add("is-error");
+    }
+  });
+
+  el.confirmImportExcelBtn.addEventListener("click", () => {
+    if (!pendingExcelImport) return;
+    const modeRadio = document.querySelector('input[name="excelImportMode"]:checked');
+    const importMode = modeRadio ? modeRadio.value : "separate";
+    applyImportedExcelTables(pendingExcelImport, importMode);
+    pendingExcelImport = null;
+    closeModal(el.importExcelModal);
+  });
+
+  // Print Options Modal
+  const PRINT_OPTION_INPUTS = [
+    ["optPrintHeader", "showPrintHeader"],
+    ["optPrintTableTitle", "showTableTitle"],
+    ["optPrintStats", "showStats"],
+    ["optPrintFooter", "showFooter"],
+    ["optPrintIndex", "showIndex"],
+    ["optPrintDates", "showDates"],
+    ["optPrintPresentCol", "showPresentCol"],
+    ["optPrintAbsentCol", "showAbsentCol"],
+    ["optPrintExcusedCol", "showExcusedCol"],
+    ["optPrintRateCol", "showRateCol"],
+    ["optPrintPaymentCol", "showPaymentCol"],
+  ];
+
+  function populatePrintOptionsModal() {
+    for (const [elKey, optKey] of PRINT_OPTION_INPUTS) {
+      el[elKey].checked = Boolean(state.printOptions[optKey]);
+    }
+
+    const dates = getVisibleDates();
+    const frag = document.createDocumentFragment();
+    if (dates.length === 0) {
+      const msg = document.createElement("span");
+      msg.className = "modal-desc";
+      msg.textContent = t("noVisibleDates");
+      frag.appendChild(msg);
+    } else {
+      dates.forEach((dateIso) => {
+        const label = document.createElement("label");
+        label.className = "print-date-chip";
+
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = !state.hiddenPrintDates.includes(dateIso);
+        cb.dataset.printDate = dateIso;
+
+        const d = parseISODate(dateIso);
+        const span = document.createElement("span");
+        span.textContent = `${dateIso} (${getDayName(d.getDay())})`;
+
+        label.append(cb, span);
+        frag.appendChild(label);
+      });
+    }
+    el.printDatesChecklist.replaceChildren(frag);
+  }
+
+  el.printOptionsBtn.addEventListener("click", () => {
+    populatePrintOptionsModal();
+    openModal(el.printOptionsModal);
+  });
+
+  for (const [elKey, optKey] of PRINT_OPTION_INPUTS) {
+    el[elKey].addEventListener("change", () => {
+      state.printOptions[optKey] = el[elKey].checked;
+      saveState();
+      applyPrintAndTableStyles(getVisibleDates());
+    });
+  }
+
+  el.printDatesChecklist.addEventListener("change", (e) => {
+    const cb = e.target.closest("input[data-print-date]");
+    if (!cb) return;
+    const dateIso = cb.dataset.printDate;
+    if (cb.checked) {
+      state.hiddenPrintDates = state.hiddenPrintDates.filter((d) => d !== dateIso);
+    } else if (!state.hiddenPrintDates.includes(dateIso)) {
+      state.hiddenPrintDates.push(dateIso);
+    }
+    saveState();
+    render();
+  });
+
+  el.printSelectAllDatesBtn.addEventListener("click", () => {
+    const visibleSet = new Set(getVisibleDates());
+    state.hiddenPrintDates = state.hiddenPrintDates.filter((d) => !visibleSet.has(d));
+    saveState();
+    populatePrintOptionsModal();
+    render();
+  });
+
+  el.printResetOptionsBtn.addEventListener("click", () => {
+    state.printOptions = defaultPrintOptions();
+    state.hiddenPrintDates = [];
+    saveState();
+    populatePrintOptionsModal();
+    render();
+    showToast(t("toastPrintReset"));
+  });
+
+  el.printFromModalBtn.addEventListener("click", () => {
+    closeModal(el.printOptionsModal);
+    triggerPrint();
+  });
+
+  el.clearDemoBtn.addEventListener("click", () => {
+    openConfirm(t("confirmClearAll"), () => {
+      pushUndo();
+      state.people = [];
+      state.records = {};
+      saveState();
+      render();
+      showToast(t("toastClearedAll"));
+    });
+  });
+
+  el.renameForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const clean = el.renameInput.value.trim();
+    if (clean) {
+      if (renameMode === "sheet") {
+        const sheet = workspace.sheets.find((s) => s.id === renameTargetId);
+        if (sheet && clean !== sheet.sheetName) {
+          pushUndo();
+          sheet.sheetName = clean;
+          saveState();
+          render();
+          showToast(t("toastSheetRenamed"));
+        }
+      } else {
+        const person = state.people.find((p) => p.id === renameTargetId);
+        if (person && clean !== person.name) {
+          pushUndo();
+          person.name = clean;
+          saveState();
+          render();
+          showToast(t("toastPersonRenamed"));
+        }
+      }
+    }
+    renameTargetId = null;
+    renameMode = "person";
+    closeModal(el.renameModal);
+  });
+
+  el.confirmAcceptBtn.addEventListener("click", () => {
+    const cb = confirmCallback;
+    confirmCallback = null;
+    closeModal(el.confirmModal);
+    if (typeof cb === "function") cb();
+  });
+
+  // Table delegation (clicks on cells, header quick actions, person actions)
+  el.attendanceTable.addEventListener("click", (e) => {
+    const cellBtn = e.target.closest(".att-cell-btn");
+    if (cellBtn) {
+      handleCellTap(cellBtn.dataset.personId, cellBtn.dataset.date);
+      return;
+    }
+
+    const actionBtn = e.target.closest("[data-action]");
+    if (!actionBtn) return;
+
+    const { action, personId, date } = actionBtn.dataset;
+    if (action === "edit-person") renamePerson(personId);
+    else if (action === "delete-person") deletePerson(personId);
+    else if (action === "col-present") markColumn(date, "present");
+    else if (action === "col-absent") markColumn(date, "absent");
+    else if (action === "remove-date") removeDate(date);
+  });
+
+  el.attendanceTable.addEventListener("contextmenu", (e) => {
+    const cellBtn = e.target.closest(".att-cell-btn");
+    if (!cellBtn) return;
+    e.preventDefault();
+    showContextMenu(e.clientX, e.clientY, cellBtn.dataset.personId, cellBtn.dataset.date);
+  });
+
+  el.cellContextMenu.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-status]");
+    if (!btn || !contextTarget) return;
+    pushUndo();
+    setStatus(contextTarget.personId, contextTarget.dateIso, btn.dataset.status);
+    saveState();
+    render();
+    hideContextMenu();
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("#cellContextMenu")) {
+      hideContextMenu();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeMobileSidebar();
+      hideContextMenu();
+      closeModal(el.bulkAddModal);
+      closeModal(el.backupModal);
+      closeModal(el.printOptionsModal);
+      closeModal(el.renameModal);
+      closeModal(el.confirmModal);
+      closeModal(el.importExcelModal);
+    }
+  });
+
+  // Backup & Settings Modal
+  el.backupBtn.addEventListener("click", () => {
+    el.sheetTitleInput.value = state.title;
+    el.importJsonInput.value = "";
+    openModal(el.backupModal);
+  });
+
+  el.saveSettingsBtn.addEventListener("click", () => {
+    const nextTitle = el.sheetTitleInput.value.trim();
+    if (nextTitle) {
+      state.title = nextTitle;
+      saveState();
+      render();
+    }
+    closeModal(el.backupModal);
+  });
+
+  el.exportJsonBtn.addEventListener("click", exportJSON);
+
+  el.importJsonInput.addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        pushUndo();
+        workspace = normalizeWorkspace(parsed);
+        syncActiveStateRef();
+        saveState();
+        render();
+        closeModal(el.backupModal);
+        showToast(t("toastJsonRestored"));
+      } catch {
+        showToast(t("toastJsonInvalid"));
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  el.loadSampleBtn.addEventListener("click", () => {
+    openConfirm(t("confirmLoadSample"), () => {
+      const keepLang = getLang();
+      pushUndo();
+      workspace = createSampleWorkspace();
+      workspace.lang = keepLang;
+      syncActiveStateRef();
+      saveState();
+      render();
+      closeModal(el.backupModal);
+      showToast(t("toastSampleLoaded"));
+    });
+  });
+
+  // Generic modal close buttons & backdrop click
+  document.querySelectorAll(".close-modal").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetId = btn.dataset.close;
+      const modal = document.getElementById(targetId);
+      if (modal) closeModal(modal);
+    });
+  });
+
+  [
+    el.bulkAddModal,
+    el.backupModal,
+    el.printOptionsModal,
+    el.renameModal,
+    el.confirmModal,
+    el.importExcelModal,
+  ].forEach((modal) => {
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeModal(modal);
+    });
+  });
+
+  // Android hardware back handler (closes menus, modals, or drawer before exiting)
+  window.__handleAndroidBack = function () {
+    if (!el.cellContextMenu.classList.contains("hidden")) {
+      hideContextMenu();
+      return true;
+    }
+    const openModalEl = [
+      el.confirmModal,
+      el.importExcelModal,
+      el.printOptionsModal,
+      el.renameModal,
+      el.backupModal,
+      el.bulkAddModal,
+    ].find((m) => m && !m.classList.contains("hidden"));
+    if (openModalEl) {
+      closeModal(openModalEl);
+      return true;
+    }
+    if (document.body.classList.contains("sidebar-open")) {
+      closeMobileSidebar();
+      return true;
+    }
+    return false;
+  };
+
+  // Initial Render
+  render();
+})();
+
+  </script>
+</body>
+</html>
